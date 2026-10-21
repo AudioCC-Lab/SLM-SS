@@ -1,0 +1,23 @@
+# Python-generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated inference outputs and packaged releases
+/outputs/
+*.log
+
+# Model weights are distributed separately
+*.ckpt
+*.pt
+*.onnx
+*.safetensors
+pytorch_model*.bin
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

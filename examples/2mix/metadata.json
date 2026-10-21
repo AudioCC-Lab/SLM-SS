@@ -1,0 +1,29 @@
+{
+  "sample_id": "237-126133-0019_5639-40744-0024",
+  "dataset": "Libri2Mix test / libri_mix_single_offset",
+  "selection": "First entry in the original GraduationDesign dataset/groundtruth_mix.scp; selected before inference, without metric ranking.",
+  "gt": "References indexed by the original GraduationDesign dataset/groundtruth.scp",
+  "files": {
+    "gt/source_0.wav": {
+      "sample_rate": 16000,
+      "frames": 109520,
+      "channels": 1
+    },
+    "gt/source_1.wav": {
+      "sample_rate": 16000,
+      "frames": 132720,
+      "channels": 1
+    },
+    "mixture.wav": {
+      "sample_rate": 16000,
+      "frames": 141520,
+      "channels": 1
+    }
+  },
+  "gt_verified_equal_to_test_s1_vad_s2_vad": true,
+  "source_indexes": {
+    "mixture": "GraduationDesign/dataset/groundtruth_mix.scp",
+    "references": "GraduationDesign/dataset/groundtruth.scp",
+    "transcripts": "GraduationDesign/dataset/LibriSpeech_WERMETADATA.scp"
+  }
+}

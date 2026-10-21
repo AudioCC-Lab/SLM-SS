@@ -1,0 +1,43 @@
+# Third-party sources
+
+The repository preserves source headers and these license notices:
+
+
+| Component                                                       | Source                                                                                                       | Notice                           |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| WavLM implementation                                            | [https://github.com/microsoft/unilm/tree/master/wavlm](https://github.com/microsoft/unilm/tree/master/wavlm) | `licenses/WavLM-LICENSE`         |
+| AR decoder/search adapted through the research Whisper fork     | [https://github.com/openai/whisper](https://github.com/openai/whisper)                                       | `licenses/Whisper-LICENSE`       |
+| WavTokenizer                                                    | [https://github.com/jishengpeng/WavTokenizer](https://github.com/jishengpeng/WavTokenizer)                   | `WavTokenizer/LICENSE`           |
+| UTMOS implementation adapted from the research vendored package | [sarulab-speech/UTMOS22](https://github.com/sarulab-speech/UTMOS22); copyright sarulab-speech and mrfakename                                                             | `licenses/UTMOS-LICENSE`         |
+| DNSMOS calibration/inference                                    | [https://github.com/microsoft/DNS-Challenge](https://github.com/microsoft/DNS-Challenge)                     | `licenses/DNS-Challenge-LICENSE` |
+| SpeechBERTScore precision implementation | [Takaaki-Saeki/DiscreteSpeechMetrics](https://github.com/Takaaki-Saeki/DiscreteSpeechMetrics); copyright 2024 Takaaki Saeki | `licenses/DiscreteSpeechMetrics-LICENSE` |
+
+
+Internal EnCodec-derived modules in `WavTokenizer/encoder/` retain their Meta
+copyright and MIT license; see `licenses/EnCodec-LICENSE`
+(source: https://github.com/facebookresearch/encodec).
+
+The runtime uses pure PyTorch loading, explicit configuration and paths,
+single-codebook postprocessing, arbitrary-audio inference and manifest-based
+evaluation. Research training code and unrelated metrics are not included.
+Internal codec modules retain their upstream names for weight compatibility.
+
+LibriSpeech example audio attribution is in `examples/2mix/README.md`.
+The code license does not grant additional rights to third-party model weights,
+PESQ, ASR services, evaluation dependencies or datasets. Model assets are
+distributed separately from Git source.
+
+The SLM-SS Hugging Face repository distributes only the `l_s` and `l_l` separator
+checkpoints and their YAML configurations. Obtain standalone WavTokenizer,
+UTMOS, wav2vec and DNSMOS weights from their upstream projects listed in the
+README; local conversion does not change their upstream terms.
+
+LPS uses `facebook/wav2vec2-lv-60-espeak-cv-ft` through Transformers; SBS uses
+`utter-project/mHuBERT-147` (hidden state 8, precision). SpkSim uses the
+[WavLM-SV speaker verification model](https://huggingface.co/microsoft/wavlm-base-plus-sv)
+through Transformers' `WavLMForXVector`. Download these weights
+from their upstream model repositories linked in the README. They are not
+redistributed here or in the SLM-SS Hub repository. Consult each upstream model
+card for its applicable terms. The SBS adaptation retains the original cosine
+precision calculation while caching utterance features and integrating PIT
+matching and manifest-based reports.

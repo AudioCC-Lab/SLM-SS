@@ -1,0 +1,22 @@
+{
+  "espnet": {
+    "source": "https://github.com/ftshijt/espnet",
+    "revision": "cc14873a8137d6e776e24e2dfcdc8b084e2511f3",
+    "archive": "https://codeload.github.com/ftshijt/espnet/zip/cc14873a8137d6e776e24e2dfcdc8b084e2511f3",
+    "version": "202503",
+    "wheel": "espnet-202503-py3-none-any.whl",
+    "build": "python -m pip wheel --no-deps --no-build-isolation <source-archive>",
+    "changes": "No source changes; built from the fixed inference-fork revision recorded here.",
+    "sha256": "4f5af6df9f97d7bf7bc9fcaccb73e24ecaa1a35980477b72b0cb1389419e64df",
+    "bytes": 2246357
+  },
+  "fairseq": {
+    "source": "https://pypi.org/project/fairseq/0.10.0/",
+    "version": "0.10.0",
+    "wheel": "fairseq-0.10.0-py3-none-any.whl",
+    "build": "READTHEDOCS=1 python -m pip wheel --no-deps --no-build-isolation fairseq-0.10.0.tar.gz",
+    "changes": "No source changes. Upstream READTHEDOCS mode omits native training extensions; UTMOS uses the Python wav2vec2 model.",
+    "sha256": "2110249ec8b93421e5b65f7f16cfce943d8c3943e7362b642ddd5b318c1dc709",
+    "bytes": 990653
+  }
+}
