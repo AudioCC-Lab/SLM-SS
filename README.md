@@ -1,15 +1,20 @@
 # SLM-SS · Token-Based Speech Separation With Speech Language Models
 
 [![IEEE T-ASLP](https://img.shields.io/badge/IEEE_T--ASLP-Vol._35_(2027)-00629B)](https://doi.org/10.1109/TASLPRO.2026.3751943)
+[![ICASSP 2026](https://img.shields.io/badge/ICASSP-2026-00629B)](https://doi.org/10.1109/ICASSP55912.2026.11463173)
 [![arXiv](https://img.shields.io/badge/arXiv-2610.27785-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2610.27785)
 [![Hugging Face model weights](https://img.shields.io/badge/Hugging%20Face-Model%20Weights-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/AudioCC-Lab/SLM-SS)
 
 Separate a recording of two or three overlapping speakers into individual
 24 kHz WAV files. This repository releases the **fully autoregressive
-WavTokenizer variant** of SLM-SS (Section III-G), with two checkpoints
+WavTokenizer variant** of SLM-SS (Section III-G of the journal article), with two checkpoints
 and a seven-metric evaluator.
 
-[**Try in your browser**](https://audiocc-lab.github.io/SLM-SS/) · [**Run the local demo**](demo/README.md) · [Read the paper](https://ieeexplore.ieee.org/document/11782819/) · [Install](#installation-from-a-clean-machine) · [Download models](#model-assets) · [Run the example](#two-speaker-example) · [Cite](#citation)
+[**Try in your browser**](https://audiocc-lab.github.io/SLM-SS/) · [**Run the local demo**](demo/README.md) · [Papers](#papers) · [Install](#installation-from-a-clean-machine) · [Download models](#model-assets) · [Run the example](#two-speaker-example) · [BibTeX](#citation)
+
+## Papers
+
+**T-ASLP 2027** · [SLM-SS: Token-Based Speech Separation With Speech Language Models](https://doi.org/10.1109/TASLPRO.2026.3751943)
 
 Chenda Li, Tianhua Li, Yiming Chen, Wei Wang, Jiahe Wang, Xin Zhou, and Yanmin Qian
 
@@ -18,9 +23,18 @@ First published online November 10, 2026. DOI [10.1109/TASLPRO.2026.3751943](htt
 
 Chenda Li and Tianhua Li contributed equally. Yanmin Qian is the corresponding author.
 
+**ICASSP 2026** · [SLM-SS: Speech Language Model for Generative Speech Separation](https://doi.org/10.1109/ICASSP55912.2026.11463173)
+
+Tianhua Li, Chenda Li, Wei Wang, Xin Zhou, Xihui Chen, Jianqing Gao, and Yanmin Qian
+
+*IEEE International Conference on Acoustics, Speech and Signal Processing*, pp. 15432–15436, 2026.
+DOI [10.1109/ICASSP55912.2026.11463173](https://doi.org/10.1109/ICASSP55912.2026.11463173).
+
 ## Try SLM-SS
 
-[Open the WebGPU demo](https://audiocc-lab.github.io/SLM-SS/) in desktop Chrome or Edge. Click **Separate speakers** to separate the built-in mixture. Your recording stays in the browser. The first run downloads about 862 MB of weights from Hugging Face.
+[Open the WebGPU demo](https://audiocc-lab.github.io/SLM-SS/) in desktop Chrome or Edge. Click **Separate speakers** to separate the built-in mixture. Your recording stays in the browser. The first run downloads about 862 MB of weights from Hugging Face. Most weights are stored in FP16. The browser reuses cached files when available.
+
+Both demos open in English. Select **中文** to switch languages, or **BibTeX** to copy either citation or download both entries.
 
 For the **local Python demo**, install PyTorch and torchaudio for NVIDIA CUDA or Apple MPS, then run the following from the repository root.
 
@@ -469,7 +483,9 @@ python -m unittest discover -s tests -v
 
 ## Citation
 
-[Download both BibTeX entries](demo/assets/slm-ss.bib) for the [T-ASLP article](https://doi.org/10.1109/TASLPRO.2026.3751943) and the [ICASSP 2026 conference paper](https://doi.org/10.1109/ICASSP55912.2026.11463173).
+[Download both BibTeX entries](https://audiocc-lab.github.io/SLM-SS/slm-ss.bib) or copy either entry below.
+
+### T-ASLP 2027
 
 ```bibtex
 @article{li2027slmss,
@@ -482,7 +498,11 @@ python -m unittest discover -s tests -v
   pages   = {298--312},
   doi     = {10.1109/TASLPRO.2026.3751943}
 }
+```
 
+### ICASSP 2026
+
+```bibtex
 @inproceedings{li2026slmss,
   author    = {Li, Tianhua and Li, Chenda and Wang, Wei and Zhou, Xin and
                Chen, Xihui and Gao, Jianqing and Qian, Yanmin},

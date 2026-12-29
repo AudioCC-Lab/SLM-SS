@@ -9,6 +9,8 @@ Separate a recording of two or three speakers and listen to each voice as it bec
 | Model | `l_s`, mixed FP16/FP32 storage | `l_s`, FP32, no quantization |
 | Audio processing | In the browser | On your computer through a loopback server |
 
+Open **BibTeX** to see the [T-ASLP 2027 article](https://doi.org/10.1109/TASLPRO.2026.3751943) and the [ICASSP 2026 paper](https://doi.org/10.1109/ICASSP55912.2026.11463173) together. You can copy either entry or [download both](https://audiocc-lab.github.io/SLM-SS/slm-ss.bib).
+
 Both demos run beam search with 10 candidates. For the paper's evaluation settings, use the [command-line inference and evaluation instructions](../README.md#two-speaker-example). The CLI defaults to beam size 20. The two demo implementations can produce slightly different token sequences.
 
 ## Run locally

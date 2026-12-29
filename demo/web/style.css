@@ -497,8 +497,8 @@ footer > span:last-child { white-space: nowrap; }
 .language-switch button[aria-pressed=true] { background: #edf3f9; color: var(--navy-deep); font-weight: 600; }
 .language-switch button[aria-pressed=false]:hover { background: #27476b; }
 .citation-dialog {
-  position: fixed; width: min(720px, 94vw); max-width: 94vw; max-height: 90dvh;
-  margin: auto; padding: clamp(16px, 4vw, 30px); border: none; border-radius: 10px;
+  position: fixed; width: min(800px, 94vw); max-width: 94vw; max-height: 90dvh;
+  margin: auto; padding: clamp(14px, 3vw, 24px); border: none; border-radius: 10px;
   background: white; color: var(--ink); box-shadow: 0 16px 70px #091e3952; text-align: left;
 }
 .citation-dialog::backdrop { background: #06172db0; }
@@ -507,11 +507,17 @@ footer > span:last-child { white-space: nowrap; }
 .cite-heading button { width: 34px; height: 34px; font-size: 25px; color: var(--navy); line-height: 1; }
 .citation-dialog a { color: var(--blue); text-underline-offset: 3px; font-size: 14px; }
 .citation-dialog pre {
-  padding: 16px; margin: 18px 0; white-space: pre-wrap; overflow-wrap: anywhere;
-  font: 13px/1.65 var(--mono); background: var(--paper); border: 1px solid var(--line); border-radius: 5px;
+  padding: 12px 14px; margin: 7px 0 0; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 13px/1.45 var(--mono); background: var(--paper); border: 1px solid var(--line); border-radius: 5px;
 }
-.citation-actions { gap: 10px 20px; flex-wrap: wrap; }
-.copy-bib { background: var(--navy); color: white; border-radius: 5px; padding: 8px 16px; border: 0; }
+.cite-heading h2 { margin-right: auto; }
+.cite-heading { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.citation-entry { margin-top: 14px; }
+.citation-actions { justify-content: space-between; gap: 8px; }
+.citation-actions h3 { margin: 0; line-height: 1.3; }
+.citation-actions .paper-doi { font-size: 16px; font-weight: 600; text-decoration: none; }
+.citation-actions .paper-doi:hover { text-decoration: underline; }
+.copy-bib { background: var(--navy); color: white; border-radius: 5px; padding: 5px 12px; border: 0; font-size: 13px; }
 .copy-bib:hover { background: var(--blue); }
 .job-topline > div:first-child { flex: 1; min-width: 0; }
 .model-download { max-width: 520px; margin-top: 11px; }
@@ -530,12 +536,10 @@ footer > span:last-child { white-space: nowrap; }
   .job-id { line-height: 1.4; display: block; margin-bottom: 5px; }
   .download-note { font-size: 12px; }
 }
-.paper-selector { display: flex; flex-wrap: wrap; gap: 5px 8px; margin: 12px 0; }
-.paper-selector button { background: white; color: var(--blue); border: 1px solid var(--line); padding: 6px 12px; border-radius: 5px; font-size: 14px; }
-.paper-selector button[aria-pressed=true] { color: var(--navy); background: var(--soft-blue); border-color: var(--blue); font-weight: 600; }
-.citation-dialog pre { margin-top: 10px; max-height: 42dvh; overflow-y: auto; }
 @media (max-width: 520px) {
   .citation-dialog pre { font-size: 12px; padding: 10px; }
-  .citation-actions { gap: 8px 12px; }
-  .copy-bib { font-size: 14px; padding-inline: 10px; }
+  .cite-heading { gap: 5px; flex-wrap: wrap; }
+  .cite-heading h2 { font-size: 17px; }
+  .cite-heading a { font-size: 12px; }
+  .cite-heading button { width: 26px; }
 }
