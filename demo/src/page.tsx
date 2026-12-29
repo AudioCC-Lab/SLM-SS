@@ -873,6 +873,9 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
       <section className="lab-shell" id="panel-demo" role="tabpanel" aria-labelledby="tab-demo" hidden={activeTab !== "demo"}>
         <div className="lab-header">
           <h2 id="workspace-title">{t("Separate overlapping voices", "混合语音与分离结果")}</h2>
+          <p className="training-data">{zh
+            ? <>训练分离模型所用的混音全部由 LibriSpeech 中的 <strong>460 小时干净语音</strong>合成。</>
+            : <>We trained the separator only on mixtures made from <strong>460 hours of clean LibriSpeech audio</strong>.</>}</p>
         </div>
 
         {browser && healthError && (

@@ -31,7 +31,10 @@ export function MethodPanel({ zh = false }: { zh?: boolean } = {}) {
           <span className="paper-status">IEEE T-ASLP · 2027</span>
         </div>
         <h3 id="paper-reference-title" lang="en">SLM-SS: Token-Based Speech Separation With Speech Language Models</h3>
-        <p className="paper-authors">Chenda Li, Tianhua Li, Yiming Chen, Wei Wang, Jiahe Wang, Xin Zhou, Yanmin Qian</p>
+        <p className="paper-authors">
+          Chenda Li<sup>*</sup>, Tianhua Li<sup>*</sup>, Yiming Chen, Wei Wang, Jiahe Wang, Xin Zhou, Yanmin Qian
+          <br /><sup>*</sup> {zh ? "共同第一作者" : "These authors contributed equally."}
+        </p>
         <p className="paper-affiliation">{zh ? "上海交通大学" : "Shanghai Jiao Tong University"} · IEEE T-ASLP · Vol. 35, pp. 298–312, 2027</p>
         <nav className="paper-links" aria-label={zh ? "论文和代码" : "Paper and code"}>
           <a href="https://doi.org/10.1109/TASLPRO.2026.3751943" target="_blank" rel="noopener noreferrer">{zh ? "IEEE 正式版" : "IEEE Xplore"}<span aria-hidden="true">↗</span></a>
@@ -100,6 +103,9 @@ export function MethodPanel({ zh = false }: { zh?: boolean } = {}) {
           <span><b>&lt;SC&gt;</b> {zh ? "说话人边界" : "speaker change"}</span>
           <span><b>&lt;EOS&gt;</b> {zh ? "序列结束" : "end of sequence"}</span>
         </div>
+        <p className="method-detail">{zh
+          ? <>我们按 LibriMix 的方法合成训练混音，语音仅来自 LibriSpeech 的两个干净子集 <code>train-clean-100</code> 和 <code>train-clean-360</code>，共 460 小时。</>
+          : <>We used the LibriMix recipe to mix 460 hours of clean speech from just two LibriSpeech subsets, <code>train-clean-100</code> and <code>train-clean-360</code>.</>}</p>
         <p className="method-detail">{zh
           ? "构造训练标签时，先将每位说话人的参考语音分别编码为 token，再按各自开始说话的时间顺序拼接。"
           : "To form the training target, we encode each speaker’s reference audio separately and concatenate the token sequences in order of speech onset."}</p>
