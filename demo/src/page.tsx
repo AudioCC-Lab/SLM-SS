@@ -3,6 +3,8 @@
 /* eslint-disable jsx-a11y/media-has-caption -- Uploaded and separated speech has no transcript track. */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ProjectLinks } from "./project-links";
+import { message } from "./messages";
 import { MethodPanel } from "./academic-panels";
 import { AudioWaveform } from "./audio-waveform";
 
@@ -64,7 +66,7 @@ type BrowserEngine = {
   run: (file: File, update: (job: Job) => void) => Promise<void>;
   release: () => void;
   reset: () => void;
-  sample: (path: string) => Promise<Blob>;
+  sample: (path: string, signal: AbortSignal) => Promise<Blob>;
 };
 
 type RecordingState = "idle" | "requesting" | "recording" | "stopping";
@@ -243,6 +245,18 @@ function formatSeconds(value?: number) {
 }
 
 export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
+  const [zh, setZh] = useState(() => {
+    try { return localStorage.getItem("slmss-language") === "zh"; }
+    catch { return false; }
+  });
+  const t = (en: string, cn: string) => zh ? cn : en;
+  useEffect(() => {
+    document.documentElement.lang = zh ? "zh-CN" : "en";
+    document.title = zh ? "SLM-SS · 语音分离演示" : "SLM-SS · Speech Separation Demo";
+    try { localStorage.setItem("slmss-language", zh ? "zh" : "en"); }
+    catch { /* Browsers can disable site storage. */ }
+  }, [zh]);
+
   const [activeTab, setActiveTab] = useState<"demo" | "method">("demo");
   const inputRef = useRef<HTMLInputElement>(null);
   const previewProbeRef = useRef<HTMLAudioElement | null>(null);
@@ -658,11 +672,11 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
     if (loadingSample === null) return;
     const source = samples[loadingSample];
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
+    const timer = window.setTimeout(() => controller.abort(), browser ? 30000 : 10000);
     let cancelled = false;
     const fetchSample = async () => {
       try {
-        const blob = browser ? await browser.sample(source.path)
+        const blob = browser ? await browser.sample(source.path, controller.signal)
           : await fetch(source.path, { signal: controller.signal }).then(response => {
             if (!response.ok) throw new Error("sample unavailable");
             return response.blob();
@@ -788,6 +802,10 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
 
   const shownTokens = (job?.token_tail ?? []).slice(-12);
   const readyOutputs = (job?.outputs ?? []).filter((output) => output.index >= 0 && output.index < 3);
+  const readyLabel = t(
+    `${readyOutputs.length} ${readyOutputs.length === 1 ? "track" : "tracks"} ready`,
+    `${readyOutputs.length} 路可试听`,
+  );
   const readyOutputsByIndex = new Map(readyOutputs.map((output) => [output.index, output]));
   const rawSealedSources = Array.isArray(job?.sealed_sources) ? job.sealed_sources : [];
   const sealedSourcesAreZeroBased = rawSealedSources.includes(0);
@@ -822,18 +840,19 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
     <main className="presentation-mode">
       <header className="academic-header" id="top">
         <div className="header-content">
-          <p className="report-context">语言模型驱动的语音前端处理 <span>交互演示</span></p>
-          <h1>SLM-SS：基于离散 token 的语音分离</h1>
-          <p className="paper-title">Token-Based Speech Separation with Speech Language Models</p>
-          <div className="affiliation"><b>AudioCCLab</b><span>上海交通大学 · 听觉认知与计算声学实验室</span></div>
+          <div className="project-title">
+            <h1>{t("SLM-SS · Token-Based Speech Separation", "SLM-SS · 基于离散 token 的语音分离")}</h1>
+            <p>{t("AudioCC Lab · Shanghai Jiao Tong University", "上海交通大学 · 听觉认知与计算声学实验室")}</p>
+          </div>
+          <ProjectLinks zh={zh} onLanguageChange={setZh} />
         </div>
       </header>
 
-      <nav className="section-nav" aria-label="演示与论文内容">
-        <div className="section-tabs" role="tablist" aria-label="页面内容">
+      <nav className="section-nav" aria-label={t("Demo and paper", "演示与论文内容")}>
+        <div className="section-tabs" role="tablist" aria-label={t("Sections", "页面内容")}>
           {([
-            ["demo", "01", "交互演示"],
-            ["method", "02", "模型方法"],
+            ["demo", "01", t("Demo", "交互演示")],
+            ["method", "02", t("Method", "模型方法")],
           ] as const).map(([key, number, label]) => (
             <button type="button" role="tab" id={`tab-${key}`} key={key}
               aria-selected={activeTab === key} aria-controls={`panel-${key}`}
@@ -845,38 +864,27 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
         <div className="nav-meta">
           <span className={`device-pill ${acceleratorReady ? "online" : healthError ? "offline" : "checking"}`}>
             <i /> {browser
-              ? acceleratorReady ? "WebGPU · 本机推理" : healthError ? "WebGPU 不可用" : "正在检测 WebGPU"
-              : acceleratorReady ? `${deviceLabel} · 本机推理` : healthError ? "服务未连接" : "正在连接服务"}
+              ? acceleratorReady ? t("WebGPU · On device", "WebGPU · 本机推理") : healthError ? t("WebGPU unavailable", "WebGPU 不可用") : t("Checking WebGPU", "正在检测 WebGPU")
+              : acceleratorReady ? `${deviceLabel} · ${t("On device", "本机推理")}` : healthError ? t("Service unavailable", "服务未连接") : t("Connecting to local service", "正在连接服务")}
           </span>
         </div>
       </nav>
 
-      <div className="configuration-strip" aria-label="当前模型配置">
-        <span><b>模型</b> l-s · 363M</span><span><b>编码器</b> WavLM-Large</span><span><b>输出表示</b> WavTokenizer · 单码本 · 75 Hz</span><span><b>任务</b> 2–3 人盲分离</span>
-      </div>
-
       <section className="lab-shell" id="panel-demo" role="tabpanel" aria-labelledby="tab-demo" hidden={activeTab !== "demo"}>
         <div className="lab-header">
-          <div>
-            <p className="section-kicker">交互演示</p>
-            <h2 id="workspace-title">混合语音与逐路分离结果</h2>
-            <p className="workspace-description">选择一段两到三人同时说话的录音，逐路试听分离结果。</p>
-          </div>
-          <div className="privacy-note">
-            <span><b>整段输入 · 逐路发布</b>无需指定说话人数或提供参考语音</span>
-          </div>
+          <h2 id="workspace-title">{t("Separate overlapping voices", "混合语音与分离结果")}</h2>
         </div>
 
         {browser && healthError && (
           <div className="service-notice" role="status">
-            <b>未检测到可用的 WebGPU 设备。</b>
-            <span>请在电脑上使用启用硬件加速的 Chrome 或 Edge，或使用下方的 Python 本地版。</span>
+            <b>{t("WebGPU is unavailable.", "未检测到可用的 WebGPU 设备。")}</b>
+            <span>{t("Enable hardware acceleration in desktop Chrome or Edge, or use the Python demo linked below.", "请在电脑上使用启用硬件加速的 Chrome 或 Edge，或使用下方的 Python 本地版。")}</span>
           </div>
         )}
         {!browser && healthError && (
           <div className="service-notice" role="status">
-            <b>推理服务正在连接。</b>
-            <span>连接成功后这里会显示 GPU 状态；页面可以先行浏览。</span>
+            <b>{t("Connecting to the local service.", "推理服务正在连接。")}</b>
+            <span>{t("Your device will appear here once the service connects.", "连接成功后这里会显示 GPU 状态；页面可以先行浏览。")}</span>
           </div>
         )}
 
@@ -884,30 +892,30 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
           <div className="file-stage">
             <div className="file-card">
               <div className={`file-type ${inputSource === "recording" ? "recorded" : ""}`}>
-                <b>x(t)</b><span>混合语音</span>
+                <b>x(t)</b><span>{t("Mixture", "混合语音")}</span>
               </div>
               <div className="file-main">
                 <div className="file-title-row">
                   <div>
-                    <strong>{inputSource === "default" ? file.name.replace(/\.wav$/i, "") : file.name}</strong>
+                    <strong>{inputSource === "default" || inputSource === "sample" ? message(file.name, zh).replace(/\.wav$/i, "") : file.name}</strong>
                     <span>
-                      {inputSource === "default" ? "默认示例" : inputSource === "recording" ? "现场录音" : inputSource === "sample" ? "内置示例" : "本地文件"}
-                      {` · ${formatBytes(file.size)} · ${formatSeconds(duration ?? undefined)} · 浏览器预听`}
+                      {inputSource === "default" ? t("Default example", "默认示例") : inputSource === "recording" ? t("Microphone", "现场录音") : inputSource === "sample" ? t("Example", "内置示例") : t("Local file", "本地文件")}
+                      {` · ${formatBytes(file.size)} · ${formatSeconds(duration ?? undefined)} · ${t("Preview", "浏览器预听")}`}
                     </span>
-                    {captureNotice && <span className="capture-notice" role="status">{captureNotice}</span>}
+                    {captureNotice && <span className="capture-notice" role="status">{message(captureNotice, zh)}</span>}
                   </div>
-                  {!running && !submitting && <button type="button" onClick={reset} disabled={inputBusy}>换一个 <span>×</span></button>}
+                  {!running && !submitting && <button type="button" onClick={reset} disabled={inputBusy}>{t("Change", "换一个")} <span>×</span></button>}
                 </div>
-                <AudioWaveform key={`${file.name}-${file.lastModified}-${file.size}`} file={file} knownDuration={duration} />
-                {previewUrl && <audio controls src={previewUrl} preload="metadata">您的浏览器不支持音频播放。</audio>}
+                <AudioWaveform zh={zh} key={`${file.name}-${file.lastModified}-${file.size}`} file={file} knownDuration={duration} />
+                {previewUrl && <audio controls src={previewUrl} preload="metadata">{t("Your browser does not support audio playback.", "您的浏览器不支持音频播放。")}</audio>}
               </div>
             </div>
 
             {!job && (
               <div className="run-controls browser-run">
-                <div className="browser-info"><b>音频仅在本机处理</b><span>{browser ? browser.description : "PyTorch · FP32 · Beam 10"}</span></div>
+                <div className="browser-info"><b>{t("Audio stays on your device", "音频仅在本机处理")}</b><span>{browser ? message(browser.description, zh) : "PyTorch · FP32 · Beam 10"}</span></div>
                 <button className="run-button" type="button" onClick={runSeparation} disabled={submitting || inputBusy || !health || healthError || !acceleratorReady} aria-busy={submitting}>
-                  <span>{submitting ? "正在提交音频…" : "开始分离"}</span><b>{submitting ? "···" : "→"}</b>
+                  <span>{submitting ? t("Preparing audio…", "正在提交音频…") : t("Separate speakers", "开始分离")}</span><b>{submitting ? "···" : "→"}</b>
                 </button>
               </div>
             )}
@@ -935,54 +943,54 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
               type="file"
               accept="audio/*,.wav,.flac,.mp3,.m4a,.aac,.ogg,.oga,.webm,.weba,.mp4"
               onChange={(event) => void chooseFile(event.target.files?.[0] ?? null)}
-              aria-label="选择混合语音文件"
+              aria-label={t("Select a recording with overlapping voices", "选择混合语音文件")}
               disabled={inputBusy}
             />
             <div className="upload-area">
-            <div className="input-section-label">文件输入</div>
-            <button className="upload-orb" type="button" onClick={() => inputRef.current?.click()} aria-label="选择音频" disabled={inputBusy}>
+            <div className="input-section-label">{t("Audio file", "文件输入")}</div>
+            <button className="upload-orb" type="button" onClick={() => inputRef.current?.click()} aria-label={t("Select audio", "选择音频")} disabled={inputBusy}>
               <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 19V5m-5 5 5-5 5 5M6 18v6h16v-6" /></svg>
             </button>
-            <strong>拖入音频，或从设备选择</strong>
-            <small>至少 2 秒 · 最大 64 MB · 超过 20 秒时只处理前 20 秒</small>
+            <strong>{t("Drop an audio file here", "拖入音频，或从设备选择")}</strong>
+            <small>{t("At least 2 seconds · Up to 64 MB · Only the first 20 seconds are processed", "至少 2 秒 · 最大 64 MB · 超过 20 秒时只处理前 20 秒")}</small>
             {preparingFile && (
               <div className="file-preparation" role="status" aria-live="polite">
                 <i aria-hidden="true" />
-                <span><b>正在检查 20 秒上限</b>读取时长；必要时在浏览器本地生成前 20 秒副本…</span>
+                <span><b>{t("Checking duration", "正在检查 20 秒上限")}</b>{t("Longer recordings will be trimmed to 20 seconds on this device.", "读取时长；必要时在浏览器本地生成前 20 秒副本…")}</span>
               </div>
             )}
             <div className="drop-actions">
-              <button className="primary-mini" type="button" onClick={() => inputRef.current?.click()} disabled={inputBusy}>选择音频文件</button>
+              <button className="primary-mini" type="button" onClick={() => inputRef.current?.click()} disabled={inputBusy}>{t("Choose audio", "选择音频文件")}</button>
               <button className="text-button" type="button" onClick={() => void loadSample(2)} disabled={(!browser && healthError) || inputBusy}>
-                {loadingSample === 2 ? "载入中…" : "载入两人示例"} <span>→</span>
+                {loadingSample === 2 ? t("Loading…", "载入中…") : t("Two speakers", "载入两人示例")} <span>→</span>
               </button>
               <button className="text-button" type="button" onClick={() => void loadSample(3)} disabled={inputBusy}>
-                {loadingSample === 3 ? "载入中…" : "载入三人示例"} <span>→</span>
+                {loadingSample === 3 ? t("Loading…", "载入中…") : t("Three speakers", "载入三人示例")} <span>→</span>
               </button>
             </div>
             </div>
             <div className={`recorder-console ${recordingState}`} aria-labelledby="recorder-title" aria-describedby="recorder-help">
-              <div className="input-section-label">现场录音</div>
+              <div className="input-section-label">{t("Microphone", "现场录音")}</div>
               <div className="recorder-signal" aria-hidden="true"><i /><i /><i /></div>
               <div className="recorder-copy" id="recorder-status" aria-live="polite">
                 <b id="recorder-title">
-                  {recordingState === "requesting" ? "等待麦克风权限"
-                    : recordingState === "recording" ? "现场录音中"
-                      : recordingState === "stopping" ? "正在生成预听音频"
-                        : "直接录制一段重叠语音"}
+                  {recordingState === "requesting" ? t("Waiting for microphone access", "等待麦克风权限")
+                    : recordingState === "recording" ? t("Recording", "现场录音中")
+                      : recordingState === "stopping" ? t("Preparing audio preview", "正在生成预听音频")
+                        : t("Record overlapping speech", "直接录制一段重叠语音")}
                 </b>
                 <small id="recorder-help">
-                  {recordingState === "requesting" ? "请在浏览器权限提示中选择允许。"
-                    : recordingState === "recording" ? "按下停止完成录音；达到 20 秒会自动停止。"
-                      : recordingState === "stopping" ? "正在封装浏览器录音，请稍候。"
-                      : "两到三人用同一支麦克风录音，录好后点击“开始分离”。"}
+                  {recordingState === "requesting" ? t("Allow microphone access in your browser.", "请在浏览器权限提示中选择允许。")
+                    : recordingState === "recording" ? t("Stop when you’re done. Recording ends automatically at 20 seconds.", "按下停止完成录音；达到 20 秒会自动停止。")
+                      : recordingState === "stopping" ? t("Finishing your recording…", "正在封装浏览器录音，请稍候。")
+                      : t("Record two or three people on one microphone, then select “Separate speakers”.", "两到三人用同一支麦克风录音，录好后点击“开始分离”。")}
                 </small>
-                {recordingError && <span className="recording-error" role="alert">{recordingError}</span>}
+                {recordingError && <span className="recording-error" role="alert">{message(recordingError, zh)}</span>}
               </div>
               <div
                 className="recorder-timer"
                 role="timer"
-                aria-label={`录音时长 ${formatRecordingTime(recordingSeconds)}，最长 20 秒`}
+                aria-label={t(`Recording time ${formatRecordingTime(recordingSeconds)} of 20 seconds`, `录音时长 ${formatRecordingTime(recordingSeconds)}，最长 20 秒`)}
               >
                 <b>{formatRecordingTime(recordingSeconds)}</b>
                 <span>/ 00:20.0</span>
@@ -994,38 +1002,43 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
                 disabled={recordingState === "requesting" || recordingState === "stopping" || loadingSample !== null || preparingFile}
                 aria-pressed={recordingState === "recording"}
                 aria-controls="recorder-status"
-                aria-label={recordingState === "recording" ? "停止录音并生成预听音频" : "开始现场录音"}
+                aria-label={recordingState === "recording" ? t("Stop recording and preview", "停止录音并生成预听音频") : t("Start recording", "开始现场录音")}
               >
                 <i aria-hidden="true" />
-                {recordingState === "requesting" ? "请求权限…"
-                  : recordingState === "recording" ? "停止录音"
-                    : recordingState === "stopping" ? "正在完成…"
-                      : "开始录音"}
+                {recordingState === "requesting" ? t("Requesting access…", "请求权限…")
+                  : recordingState === "recording" ? t("Stop recording", "停止录音")
+                    : recordingState === "stopping" ? t("Finishing…", "正在完成…")
+                      : t("Record", "开始录音")}
               </button>
             </div>
           </div>
         )}
 
-        {submitError && <div className="error-box" role="alert"><b>无法继续</b><span>{submitError}</span></div>}
+        {submitError && <div className="error-box" role="alert"><b>{t("Unable to continue", "无法继续")}</b><span>{message(submitError, zh)}</span></div>}
 
         {job && (
-          <section className={`job-panel ${job.status}`} aria-live="polite" aria-label="推理状态">
+          <section className={`job-panel ${job.status}`} aria-live="polite" aria-label={t("Separation progress", "推理状态")}>
             <div className="job-topline">
               <div>
-                <span className="job-id">自回归解码与 codec 重建</span>
+                <span className="job-id">{t("Autoregressive decoding and waveform reconstruction", "自回归解码与 codec 重建")}</span>
                 <h3>
-                  {job.status === "completed" ? "分离完成"
-                    : job.status === "error" ? "推理中止"
-                      : readyOutputs.length > 0 ? `已有 ${readyOutputs.length} 路分离音频可试听`
-                        : job.message || "正在准备音频"}
+                  {job.status === "completed" ? t("Separation complete", "分离完成")
+                    : job.status === "error" ? t("Separation stopped", "推理中止")
+                      : readyOutputs.length > 0 ? readyLabel
+                        : message(job.message, zh) || t("Preparing audio", "正在准备音频")}
                 </h3>
-                {browser && running && job.stage === "load_model" && <progress className="model-progress" value={job.modelProgress ?? 0} max="1" />}
-                <p>{job.error || job.message}</p>
+                {browser && running && job.stage === "load_model" && (
+                  <div className="model-download">
+                    <progress className="model-progress" aria-label={t("Model loading progress", "模型载入进度")} value={job.modelProgress ?? 0} max="1" />
+                    <small className="download-note">{t("Downloading the model to your device for the first time may take a while.", "首次下载本地推理模型可能较慢。")}</small>
+                  </div>
+                )}
+                <p>{message(job.error || job.message, zh)}</p>
               </div>
               <div className="job-clock">
-                {browser && running && <button type="button" className="stop-local" onClick={browser.release}>停止分离</button>}
+                {browser && running && <button type="button" className="stop-local" onClick={browser.release}>{t("Stop", "停止分离")}</button>}
                 <b>{formatSeconds(job.elapsed_seconds ?? job.timings?.total)}</b>
-                <span>{job.status === "completed" ? "模型推理用时" : "已用时间"}</span>
+                <span>{job.status === "completed" ? t("Inference time", "模型推理用时") : t("Elapsed", "已用时间")}</span>
               </div>
             </div>
 
@@ -1036,8 +1049,8 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
                   return (
                     <div className={`live-step ${state}`} key={item.key}>
                       <span>{state === "done" ? "✓" : item.step}</span>
-                      <b>{item.title}</b>
-                      <small>{item.detail}</small>
+                      <b>{message(item.title, zh)}</b>
+                      <small>{message(item.detail, zh)}</small>
                     </div>
                   );
                 })}
@@ -1048,7 +1061,7 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
               <div className="telemetry-grid">
                 <div className="telemetry-main">
                   <div className="telemetry-label">
-                    <span>{running ? "正在生成的序列尾部" : "最终序列的尾部 token"}</span>
+                    <span>{running ? t("Latest tokens", "正在生成的序列尾部") : t("Final tokens", "最终序列的尾部 token")}</span>
                   </div>
                   <div className="live-tokens">
                     {shownTokens[0] !== 4096 && <b>{job.token_count > shownTokens.length ? "…" : "<SOS>"}</b>}
@@ -1061,46 +1074,46 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
                     {job.status === "completed" && shownTokens[shownTokens.length - 1] !== 4098 && <b>&lt;EOS&gt;</b>}
                   </div>
                 </div>
-                <div className="telemetry-stat"><b>{job.token_count || 0}</b><span>累计 token</span></div>
-                <div className="telemetry-stat"><b>{job.source_index != null ? `S${job.source_index}` : "—"}</b><span>当前声源</span></div>
-                <div className="telemetry-stat"><b>{job.speaker_changes ?? "—"}</b><span>&lt;SC&gt; 数量</span></div>
+                <div className="telemetry-stat"><b>{job.token_count || 0}</b><span>{t("Tokens", "累计 token")}</span></div>
+                <div className="telemetry-stat"><b>{job.source_index != null ? `S${job.source_index}` : "—"}</b><span>{t("Speaker", "当前声源")}</span></div>
+                <div className="telemetry-stat"><b>{job.speaker_changes ?? "—"}</b><span>{t("<SC> count", "<SC> 数量")}</span></div>
                 <div className="telemetry-stat"><b>{job.tokens_per_second ? job.tokens_per_second.toFixed(1) : "—"}</b><span>token / s</span></div>
               </div>
             )}
 
             {visibleSourceIndexes.length > 0 && (
-              <div className="results-grid" aria-live="polite" aria-label="逐路分离结果">
+              <div className="results-grid" aria-live="polite" aria-label={t("Separated audio", "逐路分离结果")}>
                 <div className="results-topline">
                   <div>
                     <b>{job.status === "completed"
-                      ? "全部可播放输出"
+                      ? t("Separated voices", "全部可播放输出")
                       : job.status === "error"
-                        ? "已完成的部分输出"
-                        : "逐路可试听 · 推理仍在继续"}</b>
+                        ? t("Available tracks", "已完成的部分输出")
+                        : t("Listen as each track is ready", "逐路可试听 · 推理仍在继续")}</b>
                     <span>{job.status === "error"
-                      ? "推理已停止；下方保留已完成重建的音频。"
-                      : "每一路 token 段封口并完成 codec 解码后即可立即试听。"}</span>
+                      ? t("Separation stopped. You can still play the completed tracks.", "推理已停止；下方保留已完成重建的音频。")
+                      : t("Each track is ready to play as soon as the codec finishes decoding it.", "每一路 token 段封口并完成 codec 解码后即可立即试听。")}</span>
                   </div>
-                  <span>{job.status === "error"
-                    ? `${readyOutputs.length} 路可试听`
-                    : `${readyOutputs.length} 路可试听 · ${visibleSourceIndexes.length - readyOutputs.length} 路重建中`}</span>
+                  <span>{readyLabel}
+                    {visibleSourceIndexes.length > readyOutputs.length &&
+                      ` · ${visibleSourceIndexes.length - readyOutputs.length} ${t("decoding", "路重建中")}`}</span>
                 </div>
                 {visibleSourceIndexes.map((sourceIndex) => {
                   const output = readyOutputsByIndex.get(sourceIndex);
                   if (output) {
                     return (
                       <article className={`result-card ready source-${sourceIndex + 1}`} key={sourceIndex}>
-                        <div className="result-number"><b>s<sub>{sourceIndex + 1}</sub></b><span>分离语音</span></div>
+                        <div className="result-number"><b>s<sub>{sourceIndex + 1}</sub></b><span>{t("Voice", "分离语音")}</span></div>
                         <div className="result-content">
                           <div className="result-heading">
-                            <div><span>{output.partial ? "已提前完成重建" : "重建完成"}</span><h4>说话人 {sourceIndex + 1}</h4></div>
+                            <div><span>{output.partial ? t("Ready to play", "已提前完成重建") : t("Ready", "重建完成")}</span><h4>{t("Speaker", "说话人")} {sourceIndex + 1}</h4></div>
                             <span className="token-count">{output.token_count ?? "—"} tokens</span>
                           </div>
-                          <AudioWaveform url={output.url} />
-                          <audio controls src={output.url} preload="metadata">您的浏览器不支持音频播放。</audio>
+                          <AudioWaveform zh={zh} url={output.url} />
+                          <audio controls src={output.url} preload="metadata">{t("Your browser does not support audio playback.", "您的浏览器不支持音频播放。")}</audio>
                           <div className="result-footer">
-                            <span>{(output.sample_rate / 1000).toFixed(0)} kHz · WavTokenizer 重建</span>
-                            <a href={output.download_url} download={browser ? `speaker_${sourceIndex+1}.wav` : undefined}>下载 WAV ↓</a>
+                            <span>{(output.sample_rate / 1000).toFixed(0)} kHz · {t("WavTokenizer", "WavTokenizer 重建")}</span>
+                            <a href={output.download_url} download={browser ? `speaker_${sourceIndex+1}.wav` : undefined}>{t("Download WAV ↓", "下载 WAV ↓")}</a>
                           </div>
                         </div>
                       </article>
@@ -1108,22 +1121,22 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
                   }
                   const isDecoding = decodingSourceSet.has(sourceIndex);
                   return (
-                    <article className={`result-card pending source-${sourceIndex + 1}`} key={sourceIndex} aria-label={`说话人流 ${sourceIndex + 1} codec 解码中`}>
-                      <div className="result-number"><b>s<sub>{sourceIndex + 1}</sub></b><span>分离语音</span></div>
+                    <article className={`result-card pending source-${sourceIndex + 1}`} key={sourceIndex} aria-label={t(`Decoding speaker ${sourceIndex + 1}`, `正在重建说话人 ${sourceIndex + 1} 的语音`)}>
+                      <div className="result-number"><b>s<sub>{sourceIndex + 1}</sub></b><span>{t("Voice", "分离语音")}</span></div>
                       <div className="result-content">
                         <div className="result-heading">
-                          <div><span>token 段已封口</span><h4>说话人 {sourceIndex + 1}</h4></div>
+                          <div><span>{t("Tokens ready", "token 段已封口")}</span><h4>{t("Speaker", "说话人")} {sourceIndex + 1}</h4></div>
                           <span className="token-count">CODEC</span>
                         </div>
                         <div className="codec-placeholder" role="status">
                           <i aria-hidden="true"><span /><span /><span /></i>
                           <div>
                             <b>{job.status === "error"
-                              ? "该路未完成 codec 解码"
-                              : isDecoding ? "WavTokenizer 解码中" : "token 段已封口，等待 codec 输出"}</b>
+                              ? t("Decoding interrupted", "该路未完成 codec 解码")
+                              : isDecoding ? t("Decoding with WavTokenizer", "WavTokenizer 解码中") : t("Waiting for the decoder", "token 段已封口，等待 codec 输出")}</b>
                             <span>{job.status === "error"
-                              ? "失败前没有提交可播放文件。"
-                              : "当前声源正在重建，语言模型可继续生成下一声源。"}</span>
+                              ? t("No audio is available for this speaker.", "失败前没有提交可播放文件。")
+                              : t("The model can generate the next speaker’s tokens while this track is decoded.", "当前声源正在重建，语言模型可继续生成下一声源。")}</span>
                           </div>
                         </div>
                       </div>
@@ -1132,9 +1145,9 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
                 })}
                 {job.status === "completed" && (
                   <div className="result-actions">
-                    <button className="new-run" type="button" onClick={reset}>处理另一段音频 <span>↗</span></button>
+                    <button className="new-run" type="button" onClick={reset}>{t("Try another recording", "处理另一段音频")} <span>↗</span></button>
                     <button className="memory-release" type="button" onClick={releaseMemory} disabled={releasing || released}>
-                      {released ? "模型内存已释放" : releasing ? "正在释放…" : "释放模型内存"} <span>↓</span>
+                      {released ? t("Model unloaded", "模型内存已释放") : releasing ? t("Unloading…", "正在释放…") : t("Unload model", "释放模型内存")} <span>↓</span>
                     </button>
                   </div>
                 )}
@@ -1142,24 +1155,19 @@ export default function Home({ browser }: { browser?: BrowserEngine } = {}) {
             )}
 
             {job.status === "error" && (
-              <button className="retry-button" type="button" onClick={() => { browser?.reset(); setJob(null); }}>重新选择或重试</button>
+              <button className="retry-button" type="button" onClick={() => { browser?.reset(); setJob(null); }}>{t("Choose another file or retry", "重新选择或重试")}</button>
             )}
           </section>
         )}
-
-        <div className="architecture-note">
-          <b>当前配置</b>
-          <p>混合语音 → <span>WavLM 连续表征</span> → <span>AR token 序列</span> → &lt;SC&gt; 分段 → <span>WavTokenizer 重建</span>。该单码本配置不含 NAR 阶段；逐路音频长度由生成序列决定。</p>
-        </div>
       </section>
 
-      <div id="panel-method" role="tabpanel" aria-labelledby="tab-method" hidden={activeTab !== "method"}><MethodPanel /></div>
+      <div id="panel-method" role="tabpanel" aria-labelledby="tab-method" hidden={activeTab !== "method"}><MethodPanel zh={zh} /></div>
 
       <footer className="demo-links">
-        <a href="https://github.com/AudioCC-Lab/SLM-SS/tree/main/demo" target="_blank" rel="noopener noreferrer">Python 本地版 ↗</a>
-        <a href="https://huggingface.co/AudioCC-Lab/SLM-SS" target="_blank" rel="noopener noreferrer">模型权重 ↗</a>
+        <a href="https://github.com/AudioCC-Lab/SLM-SS/tree/main/demo" target="_blank" rel="noopener noreferrer">{t("Local Python demo ↗", "Python 本地版 ↗")}</a>
+        <a href="https://huggingface.co/AudioCC-Lab/SLM-SS" target="_blank" rel="noopener noreferrer">{t("Model weights ↗", "模型权重 ↗")}</a>
         <a href="https://doi.org/10.1109/TASLPRO.2026.3751943" target="_blank" rel="noopener noreferrer">IEEE T-ASLP ↗</a>
-        <a href="./licenses/samples.md" target="_blank" rel="noopener noreferrer">示例来源</a>
+        <a href="./licenses/samples.md" target="_blank" rel="noopener noreferrer">{t("Sample credits", "示例来源")}</a>
       </footer>
     </main>
   );

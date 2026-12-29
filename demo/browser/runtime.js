@@ -90,7 +90,7 @@ export function browserEngine(workerCode,manifest) {
           }
           const entry=manifest.files[index++];
           job.stage='load_model';
-          job.message='正在载入模型  ·  '+Math.round(done/1e6)+' / '+Math.round(manifest.bytes/1e6)+' MB';
+          job.message='正在载入量化后模型（FP16） · '+Math.round(done/1e6)+' / '+Math.round(manifest.bytes/1e6)+' MB';
           job.modelProgress=done/manifest.bytes;
           publish();
           for (const file of manifest.files.slice(index-1,index+2)) {
@@ -141,10 +141,19 @@ export function browserEngine(workerCode,manifest) {
   }
   return {check,run,release,reset,
     description:'首次分离从 Hugging Face 下载约 '+Math.round(manifest.bytes/1e6)+' MB，之后优先使用缓存',
-    sample:async path=>{
+    sample:async (path,signal)=>{
       const url = path==='/api/sample' ? './two-speaker.wav' : './three-speaker.wav';
-      const response = await fetch(url);
-      if (!response.ok) throw Error('无法读取示例');
-      return response.blob();
+      // A slow or interrupted Pages request must not block file input indefinitely.
+      const read = async signal => {
+        const response = await fetch(url,{signal});
+        if (!response.ok) throw Error('无法读取示例');
+        return response.blob();
+      };
+      try {
+        return await read(AbortSignal.any([signal,AbortSignal.timeout(12000)]));
+      } catch {
+        signal.throwIfAborted();
+        return read(signal);
+      }
     }};
 }

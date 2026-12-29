@@ -20,7 +20,7 @@ Chenda Li and Tianhua Li contributed equally. Yanmin Qian is the corresponding a
 
 ## Try SLM-SS
 
-[Open the WebGPU demo](https://audiocc-lab.github.io/SLM-SS/) in desktop Chrome or Edge. Click **开始分离** to separate the built-in mixture. Your recording stays in the browser. The first run downloads about 862 MB of weights from Hugging Face.
+[Open the WebGPU demo](https://audiocc-lab.github.io/SLM-SS/) in desktop Chrome or Edge. Click **Separate speakers** to separate the built-in mixture. Your recording stays in the browser. The first run downloads about 862 MB of weights from Hugging Face.
 
 For the **local Python demo**, install PyTorch and torchaudio for NVIDIA CUDA or Apple MPS, then run the following from the repository root.
 
@@ -469,7 +469,7 @@ python -m unittest discover -s tests -v
 
 ## Citation
 
-If you use SLM-SS in your research, please cite the journal article.
+[Download both BibTeX entries](demo/assets/slm-ss.bib) for the [T-ASLP article](https://doi.org/10.1109/TASLPRO.2026.3751943) and the [ICASSP 2026 conference paper](https://doi.org/10.1109/ICASSP55912.2026.11463173).
 
 ```bibtex
 @article{li2027slmss,
@@ -481,6 +481,16 @@ If you use SLM-SS in your research, please cite the journal article.
   volume  = {35},
   pages   = {298--312},
   doi     = {10.1109/TASLPRO.2026.3751943}
+}
+
+@inproceedings{li2026slmss,
+  author    = {Li, Tianhua and Li, Chenda and Wang, Wei and Zhou, Xin and
+               Chen, Xihui and Gao, Jianqing and Qian, Yanmin},
+  title     = {{SLM-SS}: Speech Language Model for Generative Speech Separation},
+  booktitle = {ICASSP 2026 - 2026 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP)},
+  year      = {2026},
+  pages     = {15432--15436},
+  doi       = {10.1109/ICASSP55912.2026.11463173}
 }
 ```
 

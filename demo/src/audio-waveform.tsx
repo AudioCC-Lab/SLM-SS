@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 type Waveform = { peaks: number[]; duration: number };
 
-export function AudioWaveform({ file, url, knownDuration }: { file?: File; url?: string; knownDuration?: number | null }) {
+export function AudioWaveform({ file, url, knownDuration, zh = false }: { zh?: boolean; file?: File; url?: string; knownDuration?: number | null }) {
   const [waveform, setWaveform] = useState<Waveform | null>(null);
 
   useEffect(() => {
@@ -55,11 +55,11 @@ export function AudioWaveform({ file, url, knownDuration }: { file?: File; url?:
   const lower = waveform?.peaks.map((peak, index) => `${index * 2},${30 + peak * displayGain * 28}`).reverse().join(" L ");
   return (
     <div className={`audio-waveform ${waveform ? "loaded" : "unavailable"}`}>
-      <svg viewBox="0 0 1000 60" preserveAspectRatio="none" role="img" aria-label={waveform ? "音频真实振幅波形" : "音频播放器轨道"}>
+      <svg viewBox="0 0 1000 60" preserveAspectRatio="none" role="img" aria-label={waveform ? (zh ? "音频振幅波形" : "Audio waveform") : (zh ? "音频播放器轨道" : "Audio track")}>
         <line x1="0" y1="30" x2="1000" y2="30" className="waveform-baseline" />
         {waveform && <path d={`M ${upper} L ${lower} Z`} />}
       </svg>
-      <div className="waveform-axis"><span>0 s</span><span>{waveform ? "振幅波形" : "音频预览"}</span><span>{duration ? `${duration.toFixed(2)} s` : "—"}</span></div>
+      <div className="waveform-axis"><span>0 s</span><span>{waveform ? (zh ? "振幅波形" : "Waveform") : (zh ? "音频预览" : "Audio preview")}</span><span>{duration ? `${duration.toFixed(2)} s` : "—"}</span></div>
     </div>
   );
 }

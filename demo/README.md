@@ -45,7 +45,7 @@ python -m pip install -r demo/requirements.txt
 python demo/app.py
 ```
 
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) after the server prints the URL. Click **开始分离** to run the default example. Use **载入三人示例** for the three-speaker mixture or **选择音频文件** for your own recording. Each separated track has a **下载 WAV** link. Press Ctrl+C in the terminal to stop the server.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) after the server prints the URL. The interface opens in English. Select **中文** to switch languages without restarting a download or a running job. Click **Separate speakers** to run the default example. Use **Three speakers** for the three-speaker mixture or **Choose audio** for your own recording. Each separated track has a **Download WAV** link. Press Ctrl+C in the terminal to stop the server.
 
 The default device order is CUDA, then MPS. The separator runs on the selected accelerator. A CPU worker reconstructs waveforms with WavTokenizer while the separator continues generating tokens. The server uses FFmpeg from your PATH or the binary supplied by `imageio-ffmpeg`.
 
