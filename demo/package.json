@@ -1,0 +1,11 @@
+{
+  "name": "slm-ss-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:pages": "node build.mjs --pages"
+  },
+  "dependencies": {"react": "19.2.6", "react-dom": "19.2.6"},
+  "devDependencies": {"esbuild": "0.28.0"}
+}

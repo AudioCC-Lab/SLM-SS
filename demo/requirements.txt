@@ -1,0 +1,10 @@
+# Install a matching pair of PyTorch and torchaudio wheels for your device.
+torch>=2.8
+torchaudio>=2.8
+numpy>=1.26
+scipy>=1.12
+soundfile>=0.12
+einops>=0.8
+PyYAML>=6.0
+huggingface-hub>=0.34.4,<2
+imageio-ffmpeg>=0.5

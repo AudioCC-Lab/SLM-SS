@@ -22,3 +22,9 @@ pytorch_model*.bin
 .idea/
 .DS_Store
 Thumbs.db
+
+# Pre-built Python UI lives in demo/web. Pages uses a separate branch.
+/.venv/
+/demo/node_modules
+/demo/pages/
+/demo/.runtime/

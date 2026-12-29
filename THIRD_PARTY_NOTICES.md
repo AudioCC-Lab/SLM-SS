@@ -28,10 +28,19 @@ The code license does not grant additional rights to third-party model weights,
 PESQ, ASR services, evaluation dependencies or datasets. Model assets are
 distributed separately from Git source.
 
-The SLM-SS Hugging Face repository distributes only the `l_s` and `l_l` separator
-checkpoints and their YAML configurations. Obtain standalone WavTokenizer,
-UTMOS, wav2vec and DNSMOS weights from their upstream projects listed in the
-README; local conversion does not change their upstream terms.
+The [SLM-SS model repository](https://huggingface.co/AudioCC-Lab/SLM-SS)
+hosts the `l_s` and `l_l` checkpoints and their YAML configurations. Its
+[`webgpu/` directory](https://huggingface.co/AudioCC-Lab/SLM-SS/tree/main/webgpu)
+also contains browser-ready tensors for `l_s` and the decoder from
+[WavTokenizer 75 tokens/s](https://huggingface.co/novateur/WavTokenizer-large-speech-75token)
+under its [MIT notice](demo/assets/licenses/WavTokenizer.txt). These files use
+a mix of FP16 and FP32 storage. Python inference uses the full-precision
+WavTokenizer checkpoint from the upstream model repository.
+
+The demo bundles React, React DOM and Scheduler. The [demo license directory](demo/assets/licenses/)
+contains their MIT notices and attribution for the two LibriSpeech mixtures.
+Obtain standalone WavTokenizer, UTMOS, wav2vec and DNSMOS weights from the
+upstream projects listed in the README. Their original terms apply.
 
 For English WER the evaluator supports [OpenAI Whisper](https://github.com/openai/whisper)
 base and [ESPnet OWSM](https://huggingface.co/espnet/owsm_v3.1_ebf).

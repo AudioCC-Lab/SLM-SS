@@ -9,7 +9,7 @@ Separate a recording of two or three overlapping speakers into individual
 WavTokenizer variant** of SLM-SS (Section III-G), with two checkpoints
 and a seven-metric evaluator.
 
-[**Read the paper**](https://ieeexplore.ieee.org/document/11782819/) · [Install](#installation-from-a-clean-machine) · [Download models](#model-assets) · [Run the example](#two-speaker-example) · [Cite](#citation)
+[**Try in your browser**](https://audiocc-lab.github.io/SLM-SS/) · [**Run the local demo**](demo/README.md) · [Read the paper](https://ieeexplore.ieee.org/document/11782819/) · [Install](#installation-from-a-clean-machine) · [Download models](#model-assets) · [Run the example](#two-speaker-example) · [Cite](#citation)
 
 Chenda Li, Tianhua Li, Yiming Chen, Wei Wang, Jiahe Wang, Xin Zhou, and Yanmin Qian
 
@@ -17,6 +17,19 @@ Chenda Li, Tianhua Li, Yiming Chen, Wei Wang, Jiahe Wang, Xin Zhou, and Yanmin Q
 First published online November 10, 2026. DOI [10.1109/TASLPRO.2026.3751943](https://doi.org/10.1109/TASLPRO.2026.3751943).
 
 Chenda Li and Tianhua Li contributed equally. Yanmin Qian is the corresponding author.
+
+## Try SLM-SS
+
+[Open the WebGPU demo](https://audiocc-lab.github.io/SLM-SS/) in desktop Chrome or Edge. Click **开始分离** to separate the built-in mixture. Your recording stays in the browser. The first run downloads about 862 MB of weights from Hugging Face.
+
+For the **local Python demo**, install PyTorch and torchaudio for NVIDIA CUDA or Apple MPS, then run the following from the repository root.
+
+```bash
+python -m pip install -r demo/requirements.txt
+python demo/app.py
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server downloads missing checkpoints on first use and runs the original FP32 model. See [device-specific installation and offline use](demo/README.md). Both demos use `l_s` with beam size 10. The command-line settings below follow the paper.
 
 ## Which checkpoint should I use?
 
@@ -29,10 +42,10 @@ twice the inference time. The following results come from Table VI.
 | `l_s` | l-s | 9.43% | 2.07 | 3.97 | 3.61 | 0.64 |
 | `l_l` | l-l | 8.97% | 2.06 | 3.95 | 3.65 | 1.35 |
 
-The default separator uses beam search with **beam size 20**, temperature
+The command-line separator defaults to beam search with **beam size 20**, temperature
 **1.0** and one mixture per batch. English WER uses **Whisper base**.
 The real-time factors (RTF) above were measured on an RTX 4090 using FP16.
-On CUDA, this release enables FP16 mixed precision for the separator.
+On CUDA, the command-line tool enables FP16 mixed precision for the separator.
 On CPU, it uses FP32. Runtime varies with the hardware and input length.
 
 In the listening test (Table I), the WavTokenizer system received the highest
@@ -55,7 +68,7 @@ lowest WER (5.88%). The two measures capture different aspects of the output.
 Figure 2 shows the multi-codebook system. It uses a non-autoregressive (NAR)
 model to predict additional codebooks. The 6.92% WER in Table I belongs to
 the **per-talker NAR** variant. Both checkpoints here use WavTokenizer and
-skip that step. The release covers offline inference and evaluation only.
+skip that step. The release includes the interactive demos, batch inference and evaluation.
 It excludes training code, EnCodec separation models and four-speaker checkpoints.
 
 </details>
@@ -63,10 +76,11 @@ It excludes training code, EnCodec separation models and four-speaker checkpoint
 ## Project layout
 
 ```text
-SLM-SS-Inference/               # Repository root
+SLM-SS/                         # Repository root
 ├── README.md
 ├── CITATION.cff                # GitHub citation metadata
 ├── tests/                      # Regression tests without model downloads
+├── demo/                       # Python server, React UI and WebGPU source
 ├── docs/figures/               # Paper pipeline figure (PNG and original PDF)
 ├── environment.yml             # Conda environment specification: slmss
 ├── deployment/                 # Bundled dependencies and source provenance
@@ -82,7 +96,9 @@ SLM-SS-Inference/               # Repository root
 
 ## Installation from a clean machine
 
-The deployment target is **Linux x86_64 (glibc 2.28+) with Conda and an NVIDIA driver compatible
+For the web interface on macOS or NVIDIA GPUs, see [the local demo](demo/README.md).
+
+The full evaluation environment targets **Linux x86_64 (glibc 2.28+) with Conda and an NVIDIA driver compatible
 with the PyTorch CUDA 12.8 runtime**. The repository does not require a separate
 system CUDA toolkit. CPU execution is also available through `--device cpu`,
 but full-length AR inference is substantially slower.
@@ -115,7 +131,7 @@ packages do not require Git or access to the original server.
 ## Model assets
 
 The [SLM-SS Hugging Face repository](https://huggingface.co/AudioCC-Lab/SLM-SS)
-hosts both separator checkpoints and their matching YAML configurations.
+hosts both separator checkpoints, their matching YAML configurations and the separate WebGPU files. The Python tools use the checkpoints and YAML files only.
 The YAML files are already in Git. To run the example, download `l_s` and
 [prepare the codec](#waveform-reconstruction). To use `l_l`, replace `l_s.ckpt`
 with `l_l.ckpt` in the command below.
