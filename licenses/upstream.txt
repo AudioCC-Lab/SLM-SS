@@ -25,7 +25,7 @@ SOFTWARE.
 
 
 fairseq
-=======
+-------
 
 MIT License
 
