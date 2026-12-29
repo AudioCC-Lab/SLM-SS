@@ -5,6 +5,7 @@ The repository preserves source headers and these license notices:
 
 | Component                                                       | Source                                                                                                       | Notice                           |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| Fairseq 0.10.0 wheel for UTMOS | [facebookresearch/fairseq v0.10.0](https://github.com/facebookresearch/fairseq/blob/v0.10.0/LICENSE) | `licenses/Fairseq-LICENSE` |
 | WavLM implementation                                            | [https://github.com/microsoft/unilm/tree/master/wavlm](https://github.com/microsoft/unilm/tree/master/wavlm) | `licenses/WavLM-LICENSE`         |
 | AR decoder/search adapted through the research Whisper fork     | [https://github.com/openai/whisper](https://github.com/openai/whisper)                                       | `licenses/Whisper-LICENSE`       |
 | WavTokenizer                                                    | [https://github.com/jishengpeng/WavTokenizer](https://github.com/jishengpeng/WavTokenizer)                   | `WavTokenizer/LICENSE`           |
@@ -31,6 +32,10 @@ The SLM-SS Hugging Face repository distributes only the `l_s` and `l_l` separato
 checkpoints and their YAML configurations. Obtain standalone WavTokenizer,
 UTMOS, wav2vec and DNSMOS weights from their upstream projects listed in the
 README; local conversion does not change their upstream terms.
+
+For English WER the evaluator supports [OpenAI Whisper](https://github.com/openai/whisper)
+base and [ESPnet OWSM](https://huggingface.co/espnet/owsm_v3.1_ebf).
+Each recognizer downloads its own weights separately.
 
 LPS uses `facebook/wav2vec2-lv-60-espeak-cv-ft` through Transformers; SBS uses
 `utter-project/mHuBERT-147` (hidden state 8, precision). SpkSim uses the

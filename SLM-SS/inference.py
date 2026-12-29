@@ -1,6 +1,6 @@
 """Separate arbitrary audio files with a released SLM-SS checkpoint."""
 import argparse
-from dataclasses import asdict
+from contextlib import nullcontext
 import hashlib
 import json
 from pathlib import Path
@@ -15,10 +15,19 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 from utils.audio import load_input
 from utils.checkpoint import load_separator
-from generation.decoding import generate
-from WavTokenizer.codec import WavTokenizerCodec, save_sequence
+from generation.decoding import DEFAULT_BEAM_SIZE, DEFAULT_TEMPERATURE, generate
+from WavTokenizer.codec import WavTokenizerCodec, save_sequence, validate_sample_id, validate_token_sequence
 
 EXTENSIONS = {".wav", ".flac", ".ogg", ".mp3", ".m4a"}
+
+
+def resolve_precision(device, precision):
+    cuda = torch.device(device).type == "cuda"
+    if precision == "auto":
+        return "fp16" if cuda else "fp32"
+    if precision == "fp16" and not cuda:
+        raise ValueError("--precision fp16 requires a CUDA device.")
+    return precision
 
 
 def collect_inputs(input_path=None, manifest=None):
@@ -33,7 +42,9 @@ def collect_inputs(input_path=None, manifest=None):
             rows.append((row["id"], audio if audio.is_absolute() else manifest.parent / audio))
     else:
         path = Path(input_path).resolve()
-        files = sorted(x for x in path.rglob("*") if x.suffix.lower() in EXTENSIONS) if path.is_dir() else [path]
+        files = [path]
+        if path.is_dir():
+            files = sorted(x for x in path.rglob("*") if x.suffix.lower() in EXTENSIONS and x.is_file())
         rows = []
         for file in files:
             sid = re.sub(r"[^A-Za-z0-9_.-]", "_", file.stem)
@@ -44,8 +55,9 @@ def collect_inputs(input_path=None, manifest=None):
         raise ValueError("No supported audio files found.")
     seen = set()
     for sid, file in rows:
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+", sid) or sid in (".", "..") or sid in seen:
-            raise ValueError(f"Invalid or duplicate sample ID: {sid}")
+        validate_sample_id(sid)
+        if sid in seen:
+            raise ValueError(f"Duplicate sample ID: {sid}")
         if not file.is_file():
             raise FileNotFoundError(file)
         seen.add(sid)
@@ -64,13 +76,21 @@ def main():
     parser.add_argument("--codec-checkpoint")
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
-    parser.add_argument("--beam-size", type=int, default=10)
-    parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument("--precision", choices=["auto", "fp16", "fp32"], default="auto",
+                        help="Separator precision (auto: FP16 autocast on CUDA, FP32 elsewhere).")
+    parser.add_argument("--beam-size", type=int, default=DEFAULT_BEAM_SIZE,
+                        help="Separation beam width (default: %(default)s, Section IV-A).")
+    parser.add_argument("--temperature", type=float, default=DEFAULT_TEMPERATURE,
+                        help="Separation temperature (default: %(default)s, Section IV-D).")
     parser.add_argument("--max-tokens", type=int)
     parser.add_argument("--seed", type=int, default=2002)
     parser.add_argument("--tokens-only", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
+    try:
+        precision = resolve_precision(args.device, args.precision)
+    except (ValueError, RuntimeError) as error:
+        parser.error(str(error))
     rows = collect_inputs(args.input, args.manifest)
     out = Path(args.output_dir).resolve()
     if out.exists() and any(out.iterdir()) and not args.overwrite:
@@ -82,7 +102,8 @@ def main():
     checkpoint_path = Path(args.checkpoint or HERE / f"checkpoints/{args.model}.ckpt")
     model, config = load_separator(config_path, checkpoint_path, args.device)
     codec = None if args.tokens_only else WavTokenizerCodec(args.codec_config, args.codec_checkpoint, args.device)
-    run_config = dict(vars(args), resolved_config=str(config_path.resolve()),
+    run_config = dict(vars(args), resolved_precision=precision,
+                      resolved_config=str(config_path.resolve()),
                       resolved_checkpoint=str(checkpoint_path.resolve()), model_config=config,
                       torch_version=str(torch.__version__))
     (out / "run_config.yaml").write_text(yaml.safe_dump(run_config, sort_keys=False))
@@ -93,7 +114,9 @@ def main():
             start = time.perf_counter()
             try:
                 audio, info = load_input(path)
-                with torch.inference_mode():
+                # Keep waveform synthesis outside the separator's autocast scope.
+                amp = torch.autocast("cuda", dtype=torch.float16) if precision == "fp16" else nullcontext()
+                with torch.inference_mode(), amp:
                     features = model.encode(audio.unsqueeze(0).to(args.device))
                     result = generate(model, features, args.beam_size, args.temperature, args.max_tokens)
                 token_record = {"id": sid, "inf": result.tokens, "truncated": result.truncated}
@@ -101,7 +124,9 @@ def main():
                 tokens_file.flush()
                 record.update(info, token_count=len(result.tokens), avg_logprob=result.avg_logprob,
                               truncated=result.truncated, generation_steps=result.steps)
-                if codec is not None:
+                if codec is None:
+                    validate_token_sequence(result.tokens)
+                else:
                     record["audio"] = save_sequence(result.tokens, sid, out / "audio", codec)
                 record["status"] = "truncated" if result.truncated else "ok"
                 if result.truncated:

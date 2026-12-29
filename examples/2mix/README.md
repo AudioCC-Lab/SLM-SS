@@ -1,10 +1,10 @@
 # Two-speaker example
 
-Source mixture: `237-126133-0019_5639-40744-0024`, from the original
-GraduationDesign Libri2Mix `test` split (`libri_mix_single_offset`).
-This is the first entry in the original `dataset/groundtruth_mix.scp`, selected
-before inference without ranking candidates by model scores. This single example
-is for demonstrating the pipeline, not for reporting dataset-level performance.
+This example uses mixture `237-126133-0019_5639-40744-0024` from the Libri2Mix
+`test` split prepared for the study (`libri_mix_single_offset`). It was the first
+entry in the original `dataset/groundtruth_mix.scp` and was selected before
+inference. Use it to check the pipeline. Dataset-level results appear in
+[Table VI of the paper](https://doi.org/10.1109/TASLPRO.2026.3751943).
 
 - `mixture.wav`: the original 16 kHz mono test mixture, copied unchanged (8.845 s).
 - `gt/source_0.wav`, `gt/source_1.wav`: references indexed by the original
@@ -15,9 +15,9 @@ is for demonstrating the pipeline, not for reporting dataset-level performance.
 - `manifest.jsonl`: explicit input/GT/text mapping for inference and evaluation.
 - `metadata.json`: original sample ID, source indexes and audio properties.
 
-The mixture and GT have different durations because this is the existing
-prepared research dataset. The PESQ evaluator retains the original common-length
-cropping policy. No newly aligned references are synthesized.
+The references use the speech-active portions of each speaker's recording
+and can be shorter than the mixture. For each pair, the PESQ evaluator
+crops both signals to the shorter duration without realigning the audio.
 
 Run inference and evaluation from the outer repository directory using the
 commands in the main README. The manifest ID remains `2mix`.

@@ -14,7 +14,15 @@ python WavTokenizer/token2wav_allspk.py \
 
 It accepts the original `{"id": "...", "inf": [...]}` schema. Speaker splitting,
 2/3-speaker validation, invalid-token handling, bandwidth ID 0 and PCM16 WAV
-output are shared with SLM-SS. Codec loading occurs once per invocation.
+output are shared with SLM-SS. The script selects CUDA when available and
+CPU otherwise. Use `--device` to override this choice.
+
+Each nonempty line needs a unique ID. The decoder writes `results.jsonl`
+with one entry per accepted ID and reports malformed lines and duplicate
+IDs on stderr. It continues after individual record errors and exits with
+a nonzero status if any record failed or was truncated. The summary counts
+only complete outputs as `saved`. Truncated audio can be saved for inspection. Use the report with `evaluate.py --results`
+to exclude it from scoring.
 
 The internal feature extractor retains its upstream `EncodecFeatures` name
 and implementation to preserve checkpoint compatibility. This does not expose

@@ -1,46 +1,84 @@
-# SLM-SS
+# SLM-SS · Token-Based Speech Separation With Speech Language Models
 
+[![IEEE T-ASLP](https://img.shields.io/badge/IEEE_T--ASLP-Vol._35_(2027)-00629B)](https://doi.org/10.1109/TASLPRO.2026.3751943)
 [![arXiv](https://img.shields.io/badge/arXiv-2610.27785-b31b1b?logo=arxiv&logoColor=white)](https://arxiv.org/abs/2610.27785)
-[![Hugging Face model weights](https://img.shields.io/badge/Hugging%20Face-Model%20Weights-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/Herobrinelth/SLM-SS)
+[![Hugging Face model weights](https://img.shields.io/badge/Hugging%20Face-Model%20Weights-FFD21E?logo=huggingface&logoColor=FFD21E)](https://huggingface.co/AudioCC-Lab/SLM-SS)
 
-Paper: [arXiv:2610.27785](https://arxiv.org/abs/2610.27785)
+Separate a recording of two or three overlapping speakers into individual
+24 kHz WAV files. This repository releases the **fully autoregressive
+WavTokenizer variant** of SLM-SS (Section III-G), with two checkpoints
+and a seven-metric evaluator.
 
-Model weights: [huggingface.co/Herobrinelth/SLM-SS](https://huggingface.co/Herobrinelth/SLM-SS)
+[**Read the paper**](https://ieeexplore.ieee.org/document/11782819/) · [Install](#installation-from-a-clean-machine) · [Download models](#model-assets) · [Run the example](#two-speaker-example) · [Cite](#citation)
 
-Offline speech separation using a WavLM encoder, an autoregressive audio-token
-decoder, and the single-codebook WavTokenizer codec.
+Chenda Li, Tianhua Li, Yiming Chen, Wei Wang, Jiahe Wang, Xin Zhou, and Yanmin Qian
 
-[![SLM-SS pipeline from the TASLP paper](docs/figures/pipeline.png)](docs/figures/pipeline.pdf)
+*IEEE Transactions on Audio, Speech and Language Processing*, vol. 35, pp. 298–312, 2027.
+First published online November 10, 2026. DOI [10.1109/TASLPRO.2026.3751943](https://doi.org/10.1109/TASLPRO.2026.3751943).
 
-The figure presents the full pipeline from the TASLP paper; click it to view the
-original PDF. This repository implements the WavLM + AR inference path with a
-single-codebook WavTokenizer codec. The paper's EnCodec and NAR stages are shown
-for context.
+Chenda Li and Tianhua Li contributed equally. Yanmin Qian is the corresponding author.
 
-The two sibling directories have separate responsibilities:
+## Which checkpoint should I use?
 
-- `SLM-SS/`: Model & Inference & Evaluation.
-- `WavTokenizer/`: codec loading, speaker-token splitting and waveform decoding.
+Start with `l_s` for faster separation. In the paper's Libri2Mix evaluation,
+`l_l` reduced word error rate (WER) by 0.46 percentage points at roughly
+twice the inference time. The following results come from Table VI.
+
+| Checkpoint | Paper row | WER ↓ | PESQ ↑ | UTMOS ↑ | DNSMOS ↑ | RTF ↓ |
+|---|---|---:|---:|---:|---:|---:|
+| `l_s` | l-s | 9.43% | 2.07 | 3.97 | 3.61 | 0.64 |
+| `l_l` | l-l | 8.97% | 2.06 | 3.95 | 3.65 | 1.35 |
+
+The default separator uses beam search with **beam size 20**, temperature
+**1.0** and one mixture per batch. English WER uses **Whisper base**.
+The real-time factors (RTF) above were measured on an RTX 4090 using FP16.
+On CUDA, this release enables FP16 mixed precision for the separator.
+On CPU, it uses FP32. Runtime varies with the hardware and input length.
+
+In the listening test (Table I), the WavTokenizer system received the highest
+mean rating among the five separation systems (81.41). TF-LocoFormer had the
+lowest WER (5.88%). The two measures capture different aspects of the output.
+
+## How it works
+
+1. WavLM Large encodes a 16 kHz mono mixture into continuous features.
+2. The autoregressive decoder predicts one sequence of audio tokens, with
+   `<SC>` marking each speaker change.
+3. WavTokenizer decodes each speaker's tokens (75 tokens/s) into a separate
+   24 kHz waveform. A single codebook supplies all the tokens for each speaker.
+
+<details>
+<summary>How this release relates to Figure 2 in the paper</summary>
+
+[![Multi-codebook EnCodec pipeline from Figure 2](docs/figures/pipeline.png)](docs/figures/pipeline.pdf)
+
+Figure 2 shows the multi-codebook system. It uses a non-autoregressive (NAR)
+model to predict additional codebooks. The 6.92% WER in Table I belongs to
+the **per-talker NAR** variant. Both checkpoints here use WavTokenizer and
+skip that step. The release covers offline inference and evaluation only.
+It excludes training code, EnCodec separation models and four-speaker checkpoints.
+
+</details>
 
 ## Project layout
 
 ```text
-SLM-SS/                         # Outer project directory
+SLM-SS-Inference/               # Repository root
 ├── README.md
+├── CITATION.cff                # GitHub citation metadata
+├── tests/                      # Regression tests without model downloads
 ├── docs/figures/               # Paper pipeline figure (PNG and original PDF)
 ├── environment.yml             # Conda environment specification: slmss
 ├── deployment/                 # Bundled dependencies and source provenance
 ├── SLM-SS/                     # AR separator, inference and evaluation
-│   ├── configs/                # yamls
-│   ├── checkpoints/            # ckpts
+│   ├── configs/                # Separator configurations
+│   ├── checkpoints/            # Separator weights (download separately)
 │   └── metrics/assets/         # metric assets
 ├── WavTokenizer/               # Shared codec and token2wav_allspk.py interface
 │   ├── configs/
 │   └── checkpoints/
-└── examples/2mix/              # Mixture, both GT waveforms and transcripts
+└── examples/2mix/              # Mixture, reference waveforms and transcripts
 ```
-
-
 
 ## Installation from a clean machine
 
@@ -76,26 +114,32 @@ packages do not require Git or access to the original server.
 
 ## Model assets
 
-The [SLM-SS Hugging Face repository](https://huggingface.co/Herobrinelth/SLM-SS)
-contains only the two SLM-SS checkpoints and their matching YAML configurations.
-Download them from the outer project directory:
+The [SLM-SS Hugging Face repository](https://huggingface.co/AudioCC-Lab/SLM-SS)
+hosts both separator checkpoints and their matching YAML configurations.
+The YAML files are already in Git. To run the example, download `l_s` and
+[prepare the codec](#waveform-reconstruction). To use `l_l`, replace `l_s.ckpt`
+with `l_l.ckpt` in the command below.
 
 ```bash
-hf download Herobrinelth/SLM-SS \
-  --include "SLM-SS/checkpoints/*.ckpt" "SLM-SS/configs/*.yaml" \
+hf download AudioCC-Lab/SLM-SS \
+  SLM-SS/checkpoints/l_s.ckpt \
   --local-dir .
 ```
 
 | Model | Encoder | AR layers | AR hidden size | Parameters |
 |---|---|---:|---:|---:|
-| `l_s` | WavLM Large | 10 | 512 | 363,435,737 |
-| `l_l` | WavLM Large | 12 | 1024 | 528,893,657 |
+| [`l_s`](https://huggingface.co/AudioCC-Lab/SLM-SS/blob/main/SLM-SS/checkpoints/l_s.ckpt) | WavLM Large | 10 | 512 | 363,435,737 |
+| [`l_l`](https://huggingface.co/AudioCC-Lab/SLM-SS/blob/main/SLM-SS/checkpoints/l_l.ckpt) | WavLM Large | 12 | 1024 | 528,893,657 |
 
-Each separator checkpoint includes its fine-tuned WavLM parameters. No separate
-WavLM or Whisper base-model download is needed for separation. YAML and CKPT
-configurations must match exactly. Both variants use the same codec.
+The counts above include the fine-tuned WavLM encoder and exclude the codec.
+Table VI lists 363M and 527M for the corresponding research configurations.
+Both released checkpoints use the same codec. Each requires its matching YAML
+file. Separation needs no additional WavLM or Whisper download.
 
 ### Third-party model downloads
+
+For separation, you only need the WavTokenizer row below. The remaining
+models are optional and depend on which metrics you select.
 
 Download third-party models from their upstream projects and follow their
 respective terms. These weights are not distributed in the SLM-SS Hub repository.
@@ -106,10 +150,13 @@ respective terms. These weights are not distributed in the SLM-SS Hub repository
 | UTMOS | [sarulab-speech/UTMOS22](https://github.com/sarulab-speech/UTMOS22) | Official [UTMOS demo files](https://huggingface.co/spaces/sarulab-speech/UTMOS-demo/tree/main): `epoch=3-step=7459.ckpt` | Convert to `SLM-SS/metrics/assets/utmos.ckpt` |
 | UTMOS SSL backbone | [facebookresearch/fairseq](https://github.com/facebookresearch/fairseq/tree/main/examples/wav2vec) | `wav2vec_small.pt` from the same official UTMOS demo | `SLM-SS/metrics/assets/wav2vec_small.pt` |
 | DNSMOS | [microsoft/DNS-Challenge](https://github.com/microsoft/DNS-Challenge/tree/master/DNSMOS) | `DNSMOS/DNSMOS/sig_bak_ovr.onnx` | `SLM-SS/metrics/assets/sig_bak_ovr.onnx` |
-| WER / OWSM | [espnet/espnet](https://github.com/espnet/espnet) | `espnet/owsm_v3.1_ebf` | Managed by ESPnet's download cache |
+| WER / Whisper base (default) | [openai/whisper](https://github.com/openai/whisper) | Multilingual `base` | `$XDG_CACHE_HOME/whisper/base.pt` (default `~/.cache/whisper/base.pt`) |
+| WER / OWSM (optional) | [espnet/espnet](https://github.com/espnet/espnet) | `espnet/owsm_v3.1_ebf` | Managed by ESPnet's download cache |
 | LPS | [huggingface/transformers](https://github.com/huggingface/transformers) | [facebook/wav2vec2-lv-60-espeak-cv-ft](https://huggingface.co/facebook/wav2vec2-lv-60-espeak-cv-ft) | Hugging Face cache or `--lps-model` directory |
 | SBS | [Takaaki-Saeki/DiscreteSpeechMetrics](https://github.com/Takaaki-Saeki/DiscreteSpeechMetrics) | [utter-project/mHuBERT-147](https://huggingface.co/utter-project/mHuBERT-147) | Hugging Face cache or `--sbs-model` directory |
 | SpkSim | [Microsoft WavLM](https://github.com/microsoft/unilm/tree/master/wavlm) | [microsoft/wavlm-base-plus-sv](https://huggingface.co/microsoft/wavlm-base-plus-sv) | Hugging Face cache or `--spksim-model` directory |
+
+### Waveform reconstruction
 
 Use the exact WavTokenizer **large-speech-75token v2** checkpoint above: other
 codec variants have different codebook meanings even when their shapes match.
@@ -134,7 +181,9 @@ python SLM-SS/tools/prepare_external_checkpoint.py \
 The matching codec configuration is already in Git at
 `WavTokenizer/configs/wavtokenizer_75.yaml`.
 
-For UTMOS and DNSMOS evaluation, also prepare:
+### Optional evaluation models
+
+For UTMOS and DNSMOS evaluation, also prepare the following files.
 
 ```bash
 hf download sarulab-speech/UTMOS-demo \
@@ -146,19 +195,22 @@ python SLM-SS/tools/prepare_external_checkpoint.py \
   --source "../slmss-upstream/utmos/epoch=3-step=7459.ckpt" \
   --output SLM-SS/metrics/assets/utmos.ckpt
 
-cp -n ../slmss-upstream/utmos/wav2vec_small.pt SLM-SS/metrics/assets/wav2vec_small.pt
+# Check the legacy Fairseq file before copying it into the assets directory.
+echo "c66c39eaed1b79a61ea8573f71e08f6641ff156b6a8f458cfaab53877dfa4a26  ../slmss-upstream/utmos/wav2vec_small.pt" | sha256sum -c - && \
+  cp -n ../slmss-upstream/utmos/wav2vec_small.pt SLM-SS/metrics/assets/wav2vec_small.pt
 curl --fail --location \
   https://raw.githubusercontent.com/microsoft/DNS-Challenge/master/DNSMOS/DNSMOS/sig_bak_ovr.onnx \
   --output SLM-SS/metrics/assets/sig_bak_ovr.onnx
 ```
 
-OWSM is downloaded from its upstream repository by ESPnet on the first WER
-invocation. Run without `--offline` until the ASR model is cached.
+The first WER run downloads the selected recognizer. Use `--offline` once
+its weights are cached. For Whisper base, offline mode also checks the cached
+file against the checksum in the installed Whisper package.
 
 For LPS, SBS and SpkSim, download the upstream models into the Hugging Face cache.
 
 ```bash
-hf download facebook/wav2vec2-lv-60-espeak-cv-ft --include "*.json" "model.safetensors"
+hf download facebook/wav2vec2-lv-60-espeak-cv-ft --include "*.json" "pytorch_model.bin"
 hf download utter-project/mHuBERT-147 --include "*.json" "model.safetensors"
 hf download microsoft/wavlm-base-plus-sv config.json preprocessor_config.json pytorch_model.bin
 ```
@@ -168,30 +220,35 @@ For local directories, use `--lps-model`, `--sbs-model` or `--spksim-model`.
 Include the configuration and weights, the LPS processor/tokenizer files
 and the SpkSim feature extractor configuration for the respective models.
 
-## Example: separate and evaluate
+## Two-speaker example
 
-Run commands from the outer repository directory:
+After installing the environment, downloading `l_s` and preparing
+WavTokenizer, run the following commands from the repository root.
+The defaults use the separation beam and WER recognizer in Section IV-A
+and the temperature in Section IV-D.
 
 ```bash
-python SLM-SS/inference.py \
-  --model l_s --manifest examples/2mix/manifest.jsonl \
+python SLM-SS/inference.py --manifest examples/2mix/manifest.jsonl \
   --output-dir outputs/l_s
 
-python SLM-SS/inference.py \
-  --model l_l --manifest examples/2mix/manifest.jsonl \
-  --output-dir outputs/l_l
-
-python SLM-SS/evaluate.py \
-  --manifest examples/2mix/manifest.jsonl \
-  --results outputs/l_s/results.jsonl \
-  --metrics wer utmos dnsmos pesq lps sbs spksim \
+python SLM-SS/evaluate.py --manifest examples/2mix/manifest.jsonl \
+  --results outputs/l_s/results.jsonl --metrics wer pesq \
   --output-dir outputs/l_s_metrics
 ```
 
-The example includes the mixture, two GT waveforms and reference transcripts
-from the original GraduationDesign test dataset. Its source ID is
-`237-126133-0019_5639-40744-0024`.
-Read `examples/2mix/README.md` for provenance and preprocessing.
+Listen to `outputs/l_s/audio/2mix_0.wav` and `2mix_1.wav`. The evaluation
+writes `outputs/l_s_metrics/summary.json`. Its first WER run downloads
+Whisper base if needed. To evaluate without downloading an ASR model,
+use `--metrics pesq`. This single example checks the pipeline. The scores
+in Table VI are dataset averages.
+
+For the larger separator, download `l_l` and pass `--model l_l`. Use a new
+output directory for each run.
+
+The [example manifest](examples/2mix/manifest.jsonl) links the Libri2Mix
+mixture `237-126133-0019_5639-40744-0024` to two transcripts and two
+voice-activity-trimmed references. See the [sample notes](examples/2mix/README.md)
+for source IDs, durations and preprocessing.
 
 CLI scripts also work from another working directory when invoked using their
 absolute paths. Default model/config paths are resolved relative to the scripts.
@@ -208,9 +265,12 @@ python SLM-SS/inference.py --model l_l --input /path/to/audio_directory \
   --output-dir outputs/batch --device cuda:0
 ```
 
-Directory inference searches recursively and processes files sequentially.
-File IDs include a relative-path hash to avoid collisions. An explicit JSONL
-manifest provides stable user-defined IDs:
+Directory inference searches recursively for WAV, FLAC, OGG, MP3 and M4A
+files and processes them sequentially. Some formats, including AAC in M4A,
+require FFmpeg (included in the Conda environment).
+In directory mode, file IDs include a relative-path hash to avoid collisions. An explicit JSONL
+manifest provides stable user-defined IDs. Use unique IDs containing only
+ASCII letters, digits, `_`, `-` and `.`, excluding `.` and `..` by themselves.
 
 ```json
 {"id":"example","audio":"relative/path/to/mix.wav"}
@@ -237,13 +297,24 @@ python WavTokenizer/token2wav_allspk.py \
 
 The independent script and integrated inference use the same postprocessor.
 Legacy JSONL records with `id` and `inf` are accepted; reference-token fields
-are not required.
+are not required. Both modes validate the number of speakers and token range,
+including `--tokens-only`. Inspect `results.jsonl` for the status of each
+prediction. The raw token log retains failed or truncated generations for
+diagnosis.
 
 ## Evaluation
 
-- **WER**: OWSM `espnet/owsm_v3.1_ebf`, beam size 5, Whisper basic text
-normalization. Minimize pooled WER over assignments to reference transcripts.
-Report corpus-pooled WER plus per-stream mean/std and edit counts.
+- **WER** uses OpenAI's multilingual Whisper `base` checkpoint by default
+  (`--wer-model whisper-base`). The paper specifies the recognizer. This
+  implementation transcribes English in FP32 with ASR beam size 5 and
+  temperature 0. The ASR beam is independent of the separation beam.
+  To use the earlier ESPnet recognizer, pass `--wer-model espnet/owsm_v3.1_ebf`.
+  Both use Whisper basic text normalization and minimize the total number
+  of word edits over one-to-one assignments. Multiply `metrics.wer.pooled`
+  in `summary.json` by 100 for corpus WER in percent. The `mean` field gives
+  equal weight to each stream, regardless of its reference length. Empty
+  normalized references and failed long-form decodes invalidate the mixture
+  for WER. No partial word counts enter the corpus total.
 - **PESQ**: 16 kHz wideband, crop each reference/prediction pair to their common
 length, require at least 0.25 seconds, maximize total PESQ over assignments.
 - **UTMOS**: the original baseline model, domain 0, judge 288, output `2*x+3`.
@@ -265,7 +336,13 @@ embeddings. The score is not a probability of speaker identity.
 Evaluation runs all seven metrics by default. Use `--metrics` to select a subset.
 A single invocation writes every requested metric into the same
 `summary.json` and `samples.jsonl` under `--output-dir`, for example
-`outputs/l_s_metrics`. The example command above evaluates all seven metrics.
+`outputs/l_s_metrics`. After preparing all optional models, run
+
+```bash
+python SLM-SS/evaluate.py --manifest examples/2mix/manifest.jsonl \
+  --results outputs/l_s/results.jsonl --output-dir outputs/l_s_all_metrics
+```
+
 Pass `--offline` when all selected models are cached.
 
 To evaluate speaker similarity alone with the cached WavLM-SV model, run
@@ -299,13 +376,18 @@ By default, quality evaluation uses the PESQ-matched streams for all three
 quality scores, including MOS-only invocations. Extra streams are counted and
 excluded from those scores. Thus this legacy selection policy needs GT audio
 and PESQ even when requesting only MOS. For reference-free MOS over every
-predicted stream, explicitly use `--mos-selection all`; this is a different
-selection policy and is recorded in the report.
+predicted stream, use `--mos-selection all`. In a combined run, PESQ still
+requires reference audio and matches streams independently. The report
+records `mos_assignment` for all-stream MOS and `quality_assignment` for
+PESQ matching.
 
-WER, PESQ, LPS, SBS and SpkSim optimize assignments independently. Failed/truncated predictions
-are not silently scored: reports retain errors, requested mixtures, valid
-mixtures, scored streams and dropped extra streams. Incomplete evaluation
-returns a nonzero exit status while retaining successful metric results.
+WER, PESQ, LPS, SBS and SpkSim optimize assignments independently. With
+`--results`, the evaluator skips failed and truncated predictions. With
+`--prediction-dir`, only the WAV files are available, so the evaluator
+cannot check their generation status. Reports include error details, valid
+mixture counts, scored streams and extra streams excluded by matching.
+Incomplete evaluation returns a nonzero exit status and keeps valid results
+for the other metrics.
 
 Evaluation manifest:
 
@@ -321,20 +403,27 @@ wav2vec_small.pt    # SSL initialization asset used by UTMOS
 sig_bak_ovr.onnx    # DNSMOS model
 ```
 
-OWSM uses ESPnet's downloader/cache and may download its model on first use.
-Pass `--offline` when the requested evaluation models are already cached to avoid network
-metadata checks.
-`--assets-dir` and `--wer-model` make these locations/model selection explicit.
+Use `--assets-dir` to change the assets directory and `--wer-model` to
+select the recognizer.
 `--lps-model`, `--sbs-model` and `--spksim-model` select Hugging Face IDs or local model directories.
 The legacy Fairseq asset must come from a trusted source.
 
-## Preserved model behavior and limits
+## Inference settings and limits
 
 - Input is decoded to 16 kHz mono with librosa, padded to at least 8000 samples,
 and normalized by `x / (max(abs(x)) + 1e-5) * 0.5`.
-- Audio codes are 0–4095; SOS/SC/EOS are 4096/4097/4098.
-- Default generation is FP32, beam 10, temperature 1.0, with legacy repeat
-suppression. `--beam-size 1 --temperature 0` selects greedy decoding.
+- Audio codes range from 0 to 4095. The decoder uses SOS (4096), SC (4097)
+and EOS (4098). The `inf` array stores audio codes and speaker separators,
+omitting the outer SOS and EOS.
+- Separation uses beam size 20 and temperature 1.0 by default.
+  The decoder suppresses EOS on the first step and blocks a sixth consecutive
+  occurrence of the same token, as in the research code. The paper does
+  not specify a separate N-gram length. Use `--beam-size 1 --temperature 0`
+  for greedy decoding.
+- `--precision auto` applies FP16 autocast to WavLM and the autoregressive
+  decoder on CUDA and uses FP32 on other devices. WavTokenizer runs in FP32.
+  `run_config.yaml` records `resolved_precision`. To use the earlier release's
+  separation settings, pass `--beam-size 10 --precision fp32`.
 - The default generation budget preserves the old half-context limit: 3250
 tokens for these models. `--max-tokens` explicitly overrides it up to 6499.
 Truncated outputs are marked and cause a nonzero exit status.
@@ -342,17 +431,42 @@ Truncated outputs are marked and cause a nonzero exit status.
 separator slices, rejects invalid codes, and produces 24 kHz PCM16 WAV files.
 - Output waveforms keep codec-generated lengths. No new trimming, gain
 restoration, padding to mixture length, or source alignment is applied.
-- Speaker numbers denote generation order, not persistent speaker identities.
+- Speaker indices start at zero and follow generation order. They can change
+across recordings.
 - This is offline inference. Streaming, long-audio stitching, multi-file tensor
 batching and real-time guarantees are outside this release.
-
-
 
 ## Checkpoint conversion
 
 `SLM-SS/tools/export_checkpoint.py` converts trusted research checkpoints to
 the tensor-only format used by this project. Normal inference loads the
 exported YAML and CKPT files directly.
+
+## Tests
+
+Run the I/O and evaluation regression tests from the repository root in the
+installed environment. These tests use small fixtures and require no weights.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Citation
+
+If you use SLM-SS in your research, please cite the journal article.
+
+```bibtex
+@article{li2027slmss,
+  author  = {Li, Chenda and Li, Tianhua and Chen, Yiming and Wang, Wei and
+             Wang, Jiahe and Zhou, Xin and Qian, Yanmin},
+  title   = {{SLM-SS}: Token-Based Speech Separation With Speech Language Models},
+  journal = {IEEE Transactions on Audio, Speech and Language Processing},
+  year    = {2027},
+  volume  = {35},
+  pages   = {298--312},
+  doi     = {10.1109/TASLPRO.2026.3751943}
+}
+```
 
 ## License and attribution
 

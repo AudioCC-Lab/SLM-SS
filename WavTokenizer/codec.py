@@ -57,18 +57,29 @@ def split_by_value(tokens, sep=4097):
     return speakers
 
 
-def decode_token_sequence(tokens, codec):
+def validate_token_sequence(tokens):
+    """Return nonempty speaker streams after applying the release's token rules."""
+    if not isinstance(tokens, (list, tuple)):
+        raise ValueError("Expected a sequence of integer tokens in 'inf'.")
     speakers = split_by_value(tokens)
     if len(speakers) not in (2, 3):
         raise ValueError(f"Expected 2 or 3 speaker streams, got {len(speakers)}.")
     if any(t < 0 or t > 4095 for speaker in speakers for t in speaker):
         raise ValueError("Invalid audio token outside [0, 4095].")
-    return [codec.decode_codes(speaker) for speaker in speakers]
+    return speakers
+
+
+def decode_token_sequence(tokens, codec):
+    return [codec.decode_codes(speaker) for speaker in validate_token_sequence(tokens)]
+
+
+def validate_sample_id(sample_id):
+    if not isinstance(sample_id, str) or sample_id in (".", "..") or not re.fullmatch(r"[A-Za-z0-9_.-]+", sample_id):
+        raise ValueError(f"Invalid sample ID: {sample_id!r}. Use letters, digits, '.', '_' or '-'.")
 
 
 def save_sequence(tokens, sample_id, output_dir, codec):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+", sample_id) or sample_id in (".", ".."):
-        raise ValueError("Sample ID must contain only letters, digits, '.', '_' and '-'.")
+    validate_sample_id(sample_id)
     waves = decode_token_sequence(tokens, codec)
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

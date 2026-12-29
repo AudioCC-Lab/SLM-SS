@@ -6,6 +6,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from metrics import ASR_BEAM_SIZE, DEFAULT_WER_MODEL
+
 HERE = Path(__file__).resolve().parent
 METRICS = ["wer", "utmos", "dnsmos", "pesq", "lps", "sbs", "spksim"]
 
@@ -13,6 +15,55 @@ METRICS = ["wer", "utmos", "dnsmos", "pesq", "lps", "sbs", "spksim"]
 def resolve(base, path):
     p = Path(path)
     return p if p.is_absolute() else base / p
+
+
+def score_quality(metrics, backends, paths, refs, base, mos_selection, record):
+    """Share PESQ matching when requested, keeping all-stream MOS independent."""
+    matched = mos_selection == "pesq_matched"
+    mos_indices = list(range(len(paths)))
+    pred_audio = None
+    if not matched and any(m in metrics for m in ("utmos", "dnsmos")):
+        record["mos_assignment"] = mos_indices
+
+    if "pesq" in metrics or matched:
+        try:
+            if not refs:
+                raise ValueError("PESQ matching requires reference audio.")
+            from metrics.quality import read_16k, match_pesq
+            pred_audio = [read_16k(path) for path in paths]
+            reference_audio = [read_16k(resolve(base, r["audio"])) for r in refs]
+            assignment, scores = match_pesq(reference_audio, pred_audio)
+            if not scores or not np.isfinite(scores).all():
+                raise ValueError("PESQ produced empty or non-finite scores.")
+            record["quality_assignment"] = assignment
+            record["quality_dropped_extra_streams"] = len(paths) - len(assignment)
+            if "pesq" in metrics:
+                record["metrics"]["pesq"] = scores
+            if matched:
+                mos_indices = assignment
+        except Exception as error:
+            message = f"{type(error).__name__}: {error}"
+            if matched:
+                record["errors"].update(dict.fromkeys(metrics, message))
+                return
+            record["errors"]["pesq"] = message
+
+    for metric in metrics:
+        if metric == "pesq":
+            continue
+        try:
+            if metric == "utmos":
+                if pred_audio is None:
+                    from metrics.quality import read_16k
+                    pred_audio = [read_16k(path) for path in paths]
+                scores = [backends[metric].score(pred_audio[i]) for i in mos_indices]
+            else:
+                scores = [float(backends[metric](str(paths[i]))[0]) for i in mos_indices]
+            if not scores or not np.isfinite(scores).all():
+                raise ValueError("Metric produced empty or non-finite scores.")
+            record["metrics"][metric] = scores
+        except Exception as error:
+            record["errors"][metric] = f"{type(error).__name__}: {error}"
 
 
 def main():
@@ -26,7 +77,8 @@ def main():
     p.add_argument("--output-dir", required=True)
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--assets-dir", default=str(HERE / "metrics/assets"))
-    p.add_argument("--wer-model", default="espnet/owsm_v3.1_ebf")
+    p.add_argument("--wer-model", default=DEFAULT_WER_MODEL,
+                   help="English WER recognizer: whisper-base or an ESPnet model tag (default: %(default)s).")
     p.add_argument("--lps-model", default="facebook/wav2vec2-lv-60-espeak-cv-ft", help="Hugging Face model ID or local model directory.")
     p.add_argument("--sbs-model", default="utter-project/mHuBERT-147", help="Hugging Face model ID or local model directory; uses hidden_states[8].")
     p.add_argument("--spksim-model", default="microsoft/wavlm-base-plus-sv",
@@ -36,6 +88,7 @@ def main():
                    help="Default retains legacy PESQ-based stream selection, even for MOS-only evaluation.")
     p.add_argument("--overwrite", action="store_true")
     args = p.parse_args()
+    args.metrics = list(dict.fromkeys(args.metrics))
     if args.offline:
         os.environ["HF_HUB_OFFLINE"] = "1"
         os.environ["TRANSFORMERS_OFFLINE"] = "1"
@@ -62,7 +115,7 @@ def main():
             print(f"Initializing {metric}...", flush=True)
             if metric == "wer":
                 from metrics.wer import WER
-                backends[metric] = WER(args.device, args.wer_model)
+                backends[metric] = WER(args.device, args.wer_model, offline=args.offline)
             elif metric == "utmos":
                 from metrics.utmos import UTMOS
                 backends[metric] = UTMOS(assets / "utmos.ckpt", assets / "wav2vec_small.pt", args.device)
@@ -105,38 +158,13 @@ def main():
             else:
                 quality = [m for m in args.metrics if m in ("utmos", "dnsmos", "pesq") and m not in initialization_errors]
                 if quality:
-                    try:
-                        from metrics.quality import read_16k, match_pesq
-                        pred_audio = [read_16k(path) for path in paths]
-                        needs_pesq = "pesq" in quality or args.mos_selection == "pesq_matched"
-                        if needs_pesq:
-                            if not refs:
-                                raise ValueError("PESQ matching requires reference audio.")
-                            reference_audio = [read_16k(resolve(manifest.parent, r["audio"])) for r in refs]
-                            assignment, pesq_values = match_pesq(reference_audio, pred_audio)
-                            record["quality_assignment"] = assignment
-                            record["quality_dropped_extra_streams"] = len(paths) - len(assignment)
-                            dropped["quality"] = dropped.get("quality", 0) + len(paths) - len(assignment)
-                        else:
-                            assignment, pesq_values = list(range(len(paths))), None
-                        for metric in quality:
-                            try:
-                                if metric == "pesq":
-                                    scores = pesq_values
-                                elif metric == "utmos":
-                                    scores = [backends[metric].score(pred_audio[i]) for i in assignment]
-                                else:
-                                    scores = [float(backends[metric](str(paths[i]))[0]) for i in assignment]
-                                if not scores or not np.isfinite(scores).all():
-                                    raise ValueError("Metric produced empty or non-finite scores.")
-                                record["metrics"][metric] = scores
-                                values[metric].extend(scores)
-                                valid_mixtures[metric] += 1
-                            except Exception as error:
-                                record["errors"][metric] = f"{type(error).__name__}: {error}"
-                    except Exception as error:
-                        for metric in quality:
-                            record["errors"][metric] = f"{type(error).__name__}: {error}"
+                    score_quality(quality, backends, paths, refs, manifest.parent, args.mos_selection, record)
+                    if "quality_dropped_extra_streams" in record:
+                        dropped["quality"] = dropped.get("quality", 0) + record["quality_dropped_extra_streams"]
+                    for metric in quality:
+                        if metric in record["metrics"]:
+                            values[metric].extend(record["metrics"][metric])
+                            valid_mixtures[metric] += 1
                 for metric in ("lps", "sbs", "spksim"):
                     if metric not in args.metrics or metric in initialization_errors:
                         continue
@@ -155,14 +183,26 @@ def main():
                         if not refs:
                             raise ValueError("WER requires reference transcripts.")
                         score = backends["wer"].score([r["text"] for r in refs], paths)
-                        record["metrics"]["wer"] = score
+                        # Validate every stream before committing any counts for this mixture.
+                        if len(score["counts"]) != len(refs):
+                            raise ValueError("Expected one WER count per reference transcript.")
+                        rates = []
+                        totals = dict.fromkeys(wer_counts, 0)
                         for count in score["counts"]:
-                            for key in wer_counts:
-                                wer_counts[key] += count[key]
                             den = count["delete"] + count["replace"] + count["equal"]
-                            values["wer"].append((count["delete"] + count["replace"] + count["insert"]) / den)
-                        valid_mixtures["wer"] += 1
+                            if den <= 0:
+                                raise ValueError("WER requires nonempty normalized reference transcripts.")
+                            rates.append((count["delete"] + count["replace"] + count["insert"]) / den)
+                            for key in totals:
+                                totals[key] += count[key]
+                        if not np.isfinite(score["wer"]) or not np.isfinite(rates).all():
+                            raise ValueError("WER produced non-finite scores.")
                         dropped["wer"] = dropped.get("wer", 0) + score["dropped_extra_streams"]
+                        record["metrics"]["wer"] = score
+                        values["wer"].extend(rates)
+                        for key in totals:
+                            wer_counts[key] += totals[key]
+                        valid_mixtures["wer"] += 1
                     except Exception as error:
                         record["errors"]["wer"] = f"{type(error).__name__}: {error}"
             if record["errors"]:
@@ -183,7 +223,8 @@ def main():
                 "std": float(np.std(scores)) if scores else None}
         if metric == "wer":
             denominator = wer_counts["delete"] + wer_counts["replace"] + wer_counts["equal"]
-            item.update(counts=wer_counts, reference_words=denominator,
+            item.update(model=args.wer_model, beam_size=ASR_BEAM_SIZE, normalization="whisper_basic", language="en",
+                        counts=wer_counts, reference_words=denominator,
                         pooled=(wer_counts["delete"] + wer_counts["replace"] + wer_counts["insert"]) / denominator if denominator else None)
         elif metric == "lps":
             item.update(model=args.lps_model, sample_rate=16000,

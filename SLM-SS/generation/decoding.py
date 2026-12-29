@@ -4,6 +4,8 @@ import torch
 from .search import PyTorchInference, BeamSearchDecoder, GreedyDecoder, MaximumLikelihoodRanker, SuppressBlank, SuppressRepeat
 
 BOS, SPEAKER_SEPARATOR, EOS = 4096, 4097, 4098
+DEFAULT_BEAM_SIZE = 20
+DEFAULT_TEMPERATURE = 1.0
 
 
 @dataclass
@@ -15,7 +17,8 @@ class GenerationResult:
 
 
 @torch.inference_mode()
-def generate(model, features, beam_size=10, temperature=1.0, max_tokens=None, length_penalty=None):
+def generate(model, features, beam_size=DEFAULT_BEAM_SIZE, temperature=DEFAULT_TEMPERATURE,
+             max_tokens=None, length_penalty=None):
     if features.shape[0] != 1:
         raise ValueError("The public pipeline processes one audio file at a time.")
     if beam_size < 1 or temperature < 0 or (beam_size > 1 and temperature <= 0):
