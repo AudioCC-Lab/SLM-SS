@@ -57,10 +57,7 @@ twice the inference time. The following results come from Table VI.
 | `l_l` | l-l | 8.97% | 2.06 | 3.95 | 3.65 | 1.35 |
 
 The command-line separator defaults to beam search with **beam size 20**, temperature
-**1.0** and one mixture per batch. English WER uses **Whisper base**.
-The real-time factors (RTF) above were measured on an RTX 4090 using FP16.
-On CUDA, the command-line tool enables FP16 mixed precision for the separator.
-On CPU, it uses FP32. Runtime varies with the hardware and input length.
+**1.0** and one mixture per batch. 
 
 In the listening test (Table I), the WavTokenizer system received the highest
 mean rating among the five separation systems (81.41). TF-LocoFormer had the
